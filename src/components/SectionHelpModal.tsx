@@ -116,9 +116,9 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         titleRu: '1. Бой и настройка бинда',
         titleEn: '1. Combat & Bind Editor',
         descRu:
-          'Добавляйте боевые умения кнопкой «+» и перетаскивайте плитки для порядка. Клик по плитке открывает настройку: клавиша и режим «По очереди» или «По готовности».',
+          'Добавляйте боевые умения кнопкой «+» и перетаскивайте плитки для порядка. Клик по любой плитке включает мигание для быстрой смены клавиши, а у «Боя» снизу открывается режим «По очереди / По готовности».',
         descEn:
-          'Add combat skills with "+" and drag tiles to reorder. Click any tile to open its editor: change the key and choose "Sequential" or "ASAP".',
+          'Add combat skills with "+" and drag tiles to reorder. Clicking any tile blinks it to rebind the key directly, and Combat tiles also open the "Sequential / ASAP" mode switch below.',
         icon: Zap,
       },
       {
@@ -167,8 +167,8 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Clock,
       },
     ],
-    tipRu: 'Клик по любой плитке открывает компактную панель редактирования прямо под колонкой, а «Сбросить» очищает только выбранный раздел.',
-    tipEn: 'Click any tile to open a compact editor right below the row, and use "Reset" to clear only that section.',
+    tipRu: 'Клик по любой плитке сразу включает ввод новой клавиши (Esc — отмена), а «Сбросить» очищает только выбранный раздел.',
+    tipEn: 'Click any tile to immediately capture a new key (Esc to cancel), and use "Reset" to clear only that section.',
   },
 
   schedule: {

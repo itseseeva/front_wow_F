@@ -49,111 +49,121 @@ type SelectedTarget =
   | { section: 'debuffs'; index: number }
   | null;
 
-// Extract clean physical game key name from KeyboardEvent
-const getPhysicalKeyFromEvent = (e: React.KeyboardEvent): string | null => {
+// Extract clean physical game key name (with optional CTRL/SHIFT/ALT modifiers) from KeyboardEvent
+const getPhysicalKeyFromEvent = (e: KeyboardEvent | React.KeyboardEvent): string | null => {
   if (e.key === 'Escape') return null;
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null;
-  if (e.key === 'Backspace' || e.key === 'Delete') return '';
-
-  if (e.key === 'Tab') return 'TAB';
-  if (/^F([1-9]|1[0-2])$/i.test(e.key)) {
-    return e.key.toUpperCase();
+  if (
+    ['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'].includes(e.key) ||
+    [
+      'ControlLeft',
+      'ControlRight',
+      'ShiftLeft',
+      'ShiftRight',
+      'AltLeft',
+      'AltRight',
+      'MetaLeft',
+      'MetaRight',
+    ].includes(e.code)
+  ) {
+    return null;
   }
 
-  // Tilde / Backquote key (` / ~ / ё)
-  if (e.code === 'Backquote' || e.key === '`' || e.key === '~' || e.key === 'ё' || e.key === 'Ё') {
-    return '`';
+  if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    return '';
   }
 
-  if (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract') return '-';
-  if (e.key === '=' || e.code === 'Equal') return '=';
-  if (e.code === 'BracketLeft' || e.key === '[') return '[';
-  if (e.code === 'BracketRight' || e.key === ']') return ']';
-  if (e.code === 'Semicolon' || e.key === ';') return ';';
-  if (e.code === 'Quote' || e.key === "'") return "'";
-  if (e.code === 'Slash' || e.key === '/') return '/';
+  let baseKey = '';
 
-  let keyStr = e.key.toUpperCase();
-  if (e.code.startsWith('Key')) {
-    keyStr = e.code.replace('Key', '');
+  // Numpad keys checked before generic punctuation so NumpadDivide/Subtract map to NUM/, NUM-
+  if (e.code === 'NumpadAdd') {
+    baseKey = 'NUM+';
+  } else if (e.code === 'NumpadSubtract') {
+    baseKey = 'NUM-';
+  } else if (e.code === 'NumpadMultiply') {
+    baseKey = 'NUM*';
+  } else if (e.code === 'NumpadDivide') {
+    baseKey = 'NUM/';
+  } else if (e.code === 'NumpadDecimal') {
+    baseKey = 'NUM.';
+  } else if (e.code === 'NumpadEnter') {
+    baseKey = 'NUMENTER';
+  } else if (/^Numpad[0-9]$/.test(e.code)) {
+    baseKey = 'NUM' + e.code.slice(6);
+  } else if (e.code === 'PageUp' || e.key === 'PageUp') {
+    baseKey = 'PAGEUP';
+  } else if (e.code === 'PageDown' || e.key === 'PageDown') {
+    baseKey = 'PAGEDOWN';
+  } else if (e.code === 'Insert' || e.key === 'Insert') {
+    baseKey = 'INSERT';
+  } else if (e.code === 'Home' || e.key === 'Home') {
+    baseKey = 'HOME';
+  } else if (e.code === 'End' || e.key === 'End') {
+    baseKey = 'END';
+  } else if (e.key === 'Tab' || e.code === 'Tab') {
+    baseKey = 'TAB';
+  } else if (/^F([1-9]|1[0-2])$/i.test(e.code)) {
+    baseKey = e.code.toUpperCase();
+  } else if (/^F([1-9]|1[0-2])$/i.test(e.key)) {
+    baseKey = e.key.toUpperCase();
+  } else if (
+    e.code === 'Backquote' ||
+    e.key === '`' ||
+    e.key === '~' ||
+    e.key === 'ё' ||
+    e.key === 'Ё'
+  ) {
+    baseKey = '`';
+  } else if (e.code === 'Minus') {
+    baseKey = '-';
+  } else if (e.code === 'Equal') {
+    baseKey = '=';
+  } else if (e.code === 'BracketLeft') {
+    baseKey = '[';
+  } else if (e.code === 'BracketRight') {
+    baseKey = ']';
+  } else if (e.code === 'Semicolon') {
+    baseKey = ';';
+  } else if (e.code === 'Quote') {
+    baseKey = "'";
+  } else if (e.code === 'Slash') {
+    baseKey = '/';
+  } else if (e.code === 'Comma') {
+    baseKey = ',';
+  } else if (e.code === 'Period') {
+    baseKey = '.';
+  } else if (e.code === 'Backslash') {
+    baseKey = '\\';
+  } else if (e.code.startsWith('Key')) {
+    baseKey = e.code.slice(3).toUpperCase();
   } else if (e.code.startsWith('Digit')) {
-    keyStr = e.code.replace('Digit', '');
-  } else if (e.code.startsWith('Numpad')) {
-    keyStr = 'NUM' + e.code.replace('Numpad', '');
+    baseKey = e.code.slice(5);
   } else if (e.key === ' ' || e.code === 'Space') {
-    keyStr = 'SPACE';
-  } else if (e.key === 'ArrowUp') keyStr = 'UP';
-  else if (e.key === 'ArrowDown') keyStr = 'DOWN';
-  else if (e.key === 'ArrowLeft') keyStr = 'LEFT';
-  else if (e.key === 'ArrowRight') keyStr = 'RIGHT';
+    baseKey = 'SPACE';
+  } else if (e.key === 'ArrowUp' || e.code === 'ArrowUp') {
+    baseKey = 'UP';
+  } else if (e.key === 'ArrowDown' || e.code === 'ArrowDown') {
+    baseKey = 'DOWN';
+  } else if (e.key === 'ArrowLeft' || e.code === 'ArrowLeft') {
+    baseKey = 'LEFT';
+  } else if (e.key === 'ArrowRight' || e.code === 'ArrowRight') {
+    baseKey = 'RIGHT';
+  } else if (e.key === 'Backspace') {
+    baseKey = 'BACKSPACE';
+  } else if (e.key === 'Delete') {
+    baseKey = 'DELETE';
+  } else {
+    baseKey = e.key.toUpperCase();
+  }
 
-  return keyStr.slice(0, 5);
+  if (!baseKey) return null;
+
+  const mods: string[] = [];
+  if (e.ctrlKey) mods.push('CTRL');
+  if (e.shiftKey) mods.push('SHIFT');
+  if (e.altKey) mods.push('ALT');
+
+  return mods.length > 0 ? `${mods.join('+')}+${baseKey}` : baseKey;
 };
-
-interface InlineKeyControlProps {
-  value: string;
-  onChange: (key: string) => void;
-  isCapturing: boolean;
-  setIsCapturing: (v: boolean) => void;
-  isRu: boolean;
-  dataTour?: string;
-}
-
-const InlineKeyControl: React.FC<InlineKeyControlProps> = ({
-  value,
-  onChange,
-  isCapturing,
-  setIsCapturing,
-  isRu,
-  dataTour,
-}) => (
-  <div data-tour={dataTour} className="inline-flex items-center gap-1.5">
-    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-      {isRu ? 'Клавиша:' : 'Key:'}
-    </span>
-    <button
-      type="button"
-      tabIndex={0}
-      onClick={() => setIsCapturing(true)}
-      onBlur={() => setIsCapturing(false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          setIsCapturing(false);
-          e.currentTarget.blur();
-          return;
-        }
-        const captured = getPhysicalKeyFromEvent(e);
-        if (captured !== null) {
-          e.preventDefault();
-          e.stopPropagation();
-          onChange(captured.toUpperCase());
-          setIsCapturing(false);
-          e.currentTarget.blur();
-        }
-      }}
-      className={`h-7 px-2 rounded-md font-mono font-bold text-xs uppercase inline-flex items-center justify-center border transition-all cursor-pointer outline-none select-none ${
-        isCapturing
-          ? 'border-zinc-950 dark:border-white text-zinc-950 dark:text-white animate-pulse bg-black/10 dark:bg-white/15'
-          : value
-          ? 'border-black/20 dark:border-white/20 text-zinc-950 dark:text-white hover:border-black/45 dark:hover:border-white/45 bg-transparent'
-          : 'border-dashed border-black/20 dark:border-white/20 text-zinc-400 hover:border-black/45 dark:hover:border-white/45 bg-transparent'
-      }`}
-      title={isRu ? 'Кликните и нажмите клавишу (Esc — отмена)' : 'Click and press key (Esc to cancel)'}
-    >
-      {isCapturing ? (isRu ? 'ЖМИ...' : 'PRESS...') : value || '—'}
-    </button>
-    {value && (
-      <button
-        type="button"
-        onClick={() => onChange('')}
-        className="w-6 h-6 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white text-[11px] inline-flex items-center justify-center transition-colors cursor-pointer"
-        title={isRu ? 'Очистить клавишу' : 'Clear key'}
-      >
-        ✕
-      </button>
-    )}
-  </div>
-);
 
 interface InlinePercentInputProps {
   label: string;
@@ -161,6 +171,7 @@ interface InlinePercentInputProps {
   placeholder: string;
   onChange: (raw: string) => void;
   onBlur: () => void;
+  onFocus?: () => void;
 }
 
 const InlinePercentInput: React.FC<InlinePercentInputProps> = ({
@@ -169,6 +180,7 @@ const InlinePercentInput: React.FC<InlinePercentInputProps> = ({
   placeholder,
   onChange,
   onBlur,
+  onFocus,
 }) => (
   <div className="inline-flex items-center gap-1.5">
     <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">{label}</span>
@@ -178,6 +190,7 @@ const InlinePercentInput: React.FC<InlinePercentInputProps> = ({
         inputMode="numeric"
         value={value}
         placeholder={placeholder}
+        onFocus={onFocus}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
         onBlur={onBlur}
         className="w-8 bg-transparent text-center font-mono tabular-nums font-bold text-xs text-zinc-950 dark:text-white outline-none"
@@ -218,18 +231,18 @@ export const ComboSequence: React.FC<Props> = ({
     (s) => s.stepType !== 'water' && s.stepType !== 'potion' && s.stepType !== 'paw'
   );
 
-  // Unified single selection across all 6 horizontal sections
+  // Unified single selection (opens inline settings editor for Combat / Mana)
   const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(() => {
     const firstStep = combatSteps[0];
     return firstStep ? { section: 'combat', stepId: firstStep.id } : null;
   });
 
+  // Active blinking tile waiting for direct keyboard rebind
+  const [capturingTarget, setCapturingTarget] = useState<SelectedTarget>(null);
+
   // Active '+' capture section
   const [addingSection, setAddingSection] = useState<SectionId | null>(null);
   const addingBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  // Key capture inside active inline editor bar
-  const [isEditorKeyCapturing, setIsEditorKeyCapturing] = useState<boolean>(false);
 
   // Scoped drag-and-drop per section
   const [dragState, setDragState] = useState<{ section: SectionId; fromIdx: number } | null>(null);
@@ -251,6 +264,8 @@ export const ComboSequence: React.FC<Props> = ({
   useEffect(() => {
     const handleRotationTourStep = (e: Event) => {
       const selector = (e as CustomEvent<{ selector: string | null }>).detail?.selector ?? null;
+      // Never leave a tile actively capturing keys while navigating the guided tour
+      setCapturingTarget(null);
       if (selector === '[data-tour="rotation-combat-editor"]') {
         const first = combatStepsRef.current[0];
         if (first) {
@@ -319,7 +334,6 @@ export const ComboSequence: React.FC<Props> = ({
   useEffect(() => {
     if (!selectedTarget) {
       lastSelectionKeyRef.current = null;
-      setIsEditorKeyCapturing(false);
       return;
     }
 
@@ -330,13 +344,61 @@ export const ComboSequence: React.FC<Props> = ({
 
     if (lastSelectionKeyRef.current === selKey) return;
     lastSelectionKeyRef.current = selKey;
-    setIsEditorKeyCapturing(false);
 
     if (selectedTarget.section === 'mana') {
       const item = mana[selectedTarget.index];
       if (item) setManaMpStr(String(item.mpBelowPercent ?? 40));
     }
   }, [selectedTarget, mana]);
+
+  // Cancel blinking tile capture immediately when clicking anywhere outside a bind tile (e.g. MP below input, mode buttons, background)
+  useEffect(() => {
+    if (!capturingTarget) return;
+
+    const handleDocMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-bind-tile="true"]')) {
+        return;
+      }
+      setCapturingTarget(null);
+    };
+
+    const handleWindowBlur = () => {
+      setCapturingTarget(null);
+    };
+
+    document.addEventListener('mousedown', handleDocMouseDown, true);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      document.removeEventListener('mousedown', handleDocMouseDown, true);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [capturingTarget]);
+
+  // Keep capturingTarget valid if lists shrink
+  useEffect(() => {
+    if (!capturingTarget) return;
+    if (capturingTarget.section === 'combat') {
+      if (!combatSteps.some((s) => s.id === capturingTarget.stepId)) setCapturingTarget(null);
+    } else if (capturingTarget.section === 'heals' && capturingTarget.index >= heals.length) {
+      setCapturingTarget(null);
+    } else if (capturingTarget.section === 'mana' && capturingTarget.index >= mana.length) {
+      setCapturingTarget(null);
+    } else if (capturingTarget.section === 'flasks' && capturingTarget.index >= flasks.length) {
+      setCapturingTarget(null);
+    } else if (capturingTarget.section === 'buffs' && capturingTarget.index >= buffs.length) {
+      setCapturingTarget(null);
+    } else if (capturingTarget.section === 'debuffs' && capturingTarget.index >= debuffs.length) {
+      setCapturingTarget(null);
+    }
+  }, [
+    capturingTarget,
+    combatSteps.length,
+    heals.length,
+    mana.length,
+    flasks.length,
+    buffs.length,
+    debuffs.length,
+  ]);
 
   // ---------- Generic selection sync for array sections ----------
   const syncSelectionAfterReorder = (
@@ -462,6 +524,7 @@ export const ComboSequence: React.FC<Props> = ({
           : c
       )
     );
+    setCapturingTarget(null);
     setSelectedTarget({ section: 'combat', stepId: freshId });
   };
 
@@ -471,7 +534,8 @@ export const ComboSequence: React.FC<Props> = ({
     const next: HealStep[] = [...heals, { key: key.toUpperCase() }];
     onHealsChange(next);
     setAddingSection(null);
-    setSelectedTarget({ section: 'heals', index: next.length - 1 });
+    setCapturingTarget(null);
+    setSelectedTarget(null);
   };
 
   const handleUpdateHeal = (idx: number, patch: Partial<HealStep>) => {
@@ -506,6 +570,7 @@ export const ComboSequence: React.FC<Props> = ({
   const handleResetHeals = () => {
     soundFx.playClick();
     onHealsChange([]);
+    setCapturingTarget(null);
     if (selectedTarget?.section === 'heals') setSelectedTarget(null);
   };
 
@@ -553,6 +618,7 @@ export const ComboSequence: React.FC<Props> = ({
   const handleResetMana = () => {
     soundFx.playClick();
     onManaChange([]);
+    setCapturingTarget(null);
     if (selectedTarget?.section === 'mana') setSelectedTarget(null);
   };
 
@@ -562,7 +628,8 @@ export const ComboSequence: React.FC<Props> = ({
     const next: FlaskStep[] = [...flasks, { key: key.toUpperCase() }];
     onFlasksChange(next);
     setAddingSection(null);
-    setSelectedTarget({ section: 'flasks', index: next.length - 1 });
+    setCapturingTarget(null);
+    setSelectedTarget(null);
   };
 
   const handleUpdateFlask = (idx: number, patch: Partial<FlaskStep>) => {
@@ -603,6 +670,7 @@ export const ComboSequence: React.FC<Props> = ({
   const handleResetFlasks = () => {
     soundFx.playClick();
     onFlasksChange([]);
+    setCapturingTarget(null);
     if (selectedTarget?.section === 'flasks') setSelectedTarget(null);
   };
 
@@ -612,7 +680,8 @@ export const ComboSequence: React.FC<Props> = ({
     const next: BuffStep[] = [...buffs, { key: key.toUpperCase() }];
     onBuffsChange(next);
     setAddingSection(null);
-    setSelectedTarget({ section: 'buffs', index: next.length - 1 });
+    setCapturingTarget(null);
+    setSelectedTarget(null);
   };
 
   const handleUpdateBuff = (idx: number, patch: Partial<BuffStep>) => {
@@ -653,6 +722,7 @@ export const ComboSequence: React.FC<Props> = ({
   const handleResetBuffs = () => {
     soundFx.playClick();
     onBuffsChange([]);
+    setCapturingTarget(null);
     if (selectedTarget?.section === 'buffs') setSelectedTarget(null);
   };
 
@@ -662,7 +732,8 @@ export const ComboSequence: React.FC<Props> = ({
     const next: DebuffStep[] = [...debuffs, { key: key.toUpperCase() }];
     onDebuffsChange(next);
     setAddingSection(null);
-    setSelectedTarget({ section: 'debuffs', index: next.length - 1 });
+    setCapturingTarget(null);
+    setSelectedTarget(null);
   };
 
   const handleUpdateDebuff = (idx: number, patch: Partial<DebuffStep>) => {
@@ -703,25 +774,109 @@ export const ComboSequence: React.FC<Props> = ({
   const handleResetDebuffs = () => {
     soundFx.playClick();
     onDebuffsChange([]);
+    setCapturingTarget(null);
     if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
   };
 
-  // Active item lookups
+  // Active item lookups (only Combat and Mana have extra settings beyond the key)
   const selectedCombatStep =
     selectedTarget?.section === 'combat'
       ? combatSteps.find((s) => s.id === selectedTarget.stepId) || null
       : null;
 
-  const selectedHealItem =
-    selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
   const selectedManaItem =
     selectedTarget?.section === 'mana' ? mana[selectedTarget.index] || null : null;
-  const selectedFlaskItem =
-    selectedTarget?.section === 'flasks' ? flasks[selectedTarget.index] || null : null;
-  const selectedBuffItem =
-    selectedTarget?.section === 'buffs' ? buffs[selectedTarget.index] || null : null;
-  const selectedDebuffItem =
-    selectedTarget?.section === 'debuffs' ? debuffs[selectedTarget.index] || null : null;
+
+  // Direct keyboard listener when a bind tile is blinking & waiting for a key
+  useEffect(() => {
+    if (!capturingTarget) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Never intercept typing/pasting inside text inputs, textareas, selects, or editable fields
+      const el = (e.target instanceof HTMLElement ? e.target : document.activeElement) as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === 'INPUT' ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          el.isContentEditable)
+      ) {
+        setCapturingTarget(null);
+        return;
+      }
+
+      // Never intercept OS meta/Win/Cmd shortcuts
+      if (e.metaKey) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setCapturingTarget(null);
+        return;
+      }
+
+      const captured = getPhysicalKeyFromEvent(e);
+      if (captured === null) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      const nextKey = captured.toUpperCase();
+
+      if (capturingTarget.section === 'combat') {
+        handleUpdateCombatStep(capturingTarget.stepId, { key: nextKey });
+      } else if (capturingTarget.section === 'heals') {
+        handleUpdateHeal(capturingTarget.index, { key: nextKey });
+      } else if (capturingTarget.section === 'mana') {
+        handleUpdateMana(capturingTarget.index, { key: nextKey });
+      } else if (capturingTarget.section === 'flasks') {
+        handleUpdateFlask(capturingTarget.index, { key: nextKey });
+      } else if (capturingTarget.section === 'buffs') {
+        handleUpdateBuff(capturingTarget.index, { key: nextKey });
+      } else if (capturingTarget.section === 'debuffs') {
+        handleUpdateDebuff(capturingTarget.index, { key: nextKey });
+      }
+
+      soundFx.playClick();
+      setCapturingTarget(null);
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [capturingTarget, chains, heals, mana, flasks, buffs, debuffs]);
+
+  const handleTileClick = (target: NonNullable<SelectedTarget>) => {
+    setAddingSection(null);
+    setTourPreviewSection(null);
+
+    // Blur any previously focused input so the next key goes straight into the blinking bind tile
+    if (
+      document.activeElement instanceof HTMLElement &&
+      (document.activeElement.tagName === 'INPUT' ||
+        document.activeElement.tagName === 'TEXTAREA' ||
+        document.activeElement.tagName === 'SELECT')
+    ) {
+      document.activeElement.blur();
+    }
+
+    // Open inline settings editor only for sections with extra parameters (Combat & Mana)
+    if (target.section === 'combat' || target.section === 'mana') {
+      setSelectedTarget(target);
+    } else {
+      setSelectedTarget(null);
+    }
+
+    // Toggle blinking key-capture directly on the clicked tile
+    const isSame =
+      capturingTarget !== null &&
+      capturingTarget.section === target.section &&
+      (target.section === 'combat'
+        ? capturingTarget.section === 'combat' && capturingTarget.stepId === target.stepId
+        : capturingTarget.section !== 'combat' && capturingTarget.index === target.index);
+
+    setCapturingTarget(isSame ? null : target);
+  };
 
   // Stealth ghost containers: invisible at rest, subtle border visible only on hover (matching ScheduleView)
   const ghostSectionClass =
@@ -730,12 +885,19 @@ export const ComboSequence: React.FC<Props> = ({
   const headerDividerClass =
     'flex items-start sm:items-center justify-between gap-2 pb-1.5 border-b border-transparent group-hover/section:border-black/[0.07] dark:group-hover/section:border-white/[0.07] transition-colors duration-200';
 
-  const tileClass = (isSelected: boolean, isDragged: boolean, isDragTarget: boolean) =>
-    `w-11 h-11 rounded-lg p-1 relative flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-150 group select-none ${
+  const tileClass = (
+    isSelected: boolean,
+    isCapturing: boolean,
+    isDragged: boolean,
+    isDragTarget: boolean
+  ) =>
+    `min-w-[44px] h-11 rounded-lg px-1.5 py-1 relative flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-150 group select-none ${
       isDragged
         ? 'opacity-30 scale-90 border border-dashed border-zinc-400 dark:border-zinc-500'
         : isDragTarget
         ? 'border-2 border-zinc-950 dark:border-white scale-105 bg-black/10 dark:bg-white/15 z-30'
+        : isCapturing
+        ? 'border-2 border-zinc-950 dark:border-white text-zinc-950 dark:text-white bg-black/10 dark:bg-white/15 ring-2 ring-zinc-950/25 dark:ring-white/30 animate-pulse z-20'
         : isSelected
         ? 'border-2 border-zinc-950 dark:border-white text-zinc-950 dark:text-white bg-black/[0.06] dark:bg-white/[0.08] z-20'
         : 'border border-black/15 dark:border-white/[0.12] hover:border-black/40 dark:hover:border-white/35 bg-transparent'
@@ -756,9 +918,12 @@ export const ComboSequence: React.FC<Props> = ({
         onBlur={() => setAddingSection(null)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
             setAddingSection(null);
             return;
           }
+          if (e.metaKey) return;
           const captured = getPhysicalKeyFromEvent(e);
           if (captured !== null) {
             e.preventDefault();
@@ -766,16 +931,17 @@ export const ComboSequence: React.FC<Props> = ({
             onCaptured(captured);
           }
         }}
-        className="w-11 h-11 rounded-lg border-2 border-zinc-950 dark:border-white bg-black/10 dark:bg-white/15 text-zinc-950 dark:text-white animate-pulse font-mono font-bold text-[10px] flex items-center justify-center cursor-pointer shrink-0 outline-none"
+        className="w-11 h-11 rounded-lg border-2 border-zinc-950 dark:border-white bg-black/10 dark:bg-white/15 text-zinc-950 dark:text-white ring-2 ring-zinc-950/25 dark:ring-white/30 animate-pulse flex items-center justify-center cursor-pointer shrink-0 outline-none"
         title={isRu ? 'Нажмите клавишу (Esc — отмена)' : 'Press key (Esc to cancel)'}
       >
-        {isRu ? 'ЖМИ' : 'PRESS'}
+        <Plus className="w-4 h-4 stroke-[1.75]" />
       </button>
     ) : (
       <button
         type="button"
         onClick={() => {
           soundFx.playClick();
+          setCapturingTarget(null);
           setAddingSection(sec);
         }}
         title={isRu ? titleRu : titleEn}
@@ -825,6 +991,8 @@ export const ComboSequence: React.FC<Props> = ({
               activeCasting?.chainId === currentChain.id && activeCasting?.stepId === step.id;
             const isSelected =
               selectedTarget?.section === 'combat' && selectedTarget.stepId === step.id;
+            const isCapturing =
+              capturingTarget?.section === 'combat' && capturingTarget.stepId === step.id;
             const isDragged = dragState?.section === 'combat' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'combat' && dragOver.idx === idx && dragState?.fromIdx !== idx;
@@ -832,8 +1000,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={step.id}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'combat', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -861,9 +1031,17 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'combat', stepId: step.id })}
-                className={tileClass(isSelected || isCasting, isDragged, isDragTarget)}
-                title={isRu ? 'Клик — настроить, перетаскивание — порядок' : 'Click to edit, drag to reorder'}
+                onClick={() => handleTileClick({ section: 'combat', stepId: step.id })}
+                className={tileClass(isSelected || isCasting, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? 'Клик — переназначить клавишу и настроить, перетаскивание — порядок'
+                    : 'Click to rebind & edit, drag to reorder'
+                }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
@@ -872,7 +1050,10 @@ export const ComboSequence: React.FC<Props> = ({
                 {combatSteps.length > 1 && (
                   <button
                     type="button"
-                    onClick={(e) => handleDeleteCombatStep(step.id, e)}
+                    onClick={(e) => {
+                      setCapturingTarget(null);
+                      handleDeleteCombatStep(step.id, e);
+                    }}
                     title={isRu ? 'Удалить' : 'Delete'}
                     className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                   >
@@ -881,8 +1062,12 @@ export const ComboSequence: React.FC<Props> = ({
                 )}
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    step.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    step.key && step.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    step.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {step.key || '—'}
@@ -898,23 +1083,10 @@ export const ComboSequence: React.FC<Props> = ({
         {(selectedCombatStep || tourPreviewSection === 'combat') && (
           <div
             data-tour="rotation-combat-editor"
+            onMouseDown={() => setCapturingTarget(null)}
             className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={selectedCombatStep ? selectedCombatStep.key || '' : '1'}
-                onChange={(k) => {
-                  if (selectedCombatStep) handleUpdateCombatStep(selectedCombatStep.id, { key: k });
-                }}
-                isCapturing={selectedCombatStep ? isEditorKeyCapturing : false}
-                setIsCapturing={(v) => {
-                  if (selectedCombatStep) setIsEditorKeyCapturing(v);
-                }}
-                isRu={isRu}
-              />
-
-              <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
-
               {/* Mode toggle: Sequential / ASAP */}
               <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
                 <button
@@ -955,6 +1127,7 @@ export const ComboSequence: React.FC<Props> = ({
               type="button"
               onClick={() => {
                 setSelectedTarget(null);
+                setCapturingTarget(null);
                 setTourPreviewSection(null);
               }}
               className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
@@ -992,7 +1165,7 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {heals.map((item, idx) => {
-            const isSelected = selectedTarget?.section === 'heals' && selectedTarget.index === idx;
+            const isCapturing = capturingTarget?.section === 'heals' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'heals' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'heals' && dragOver.idx === idx && dragState?.fromIdx !== idx;
@@ -1000,8 +1173,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={`heal_${idx}_${item.key}`}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'heals', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -1029,9 +1204,17 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'heals', index: idx })}
-                className={tileClass(isSelected, isDragged, isDragTarget)}
-                title={isRu ? `Хил #${idx + 1}` : `Heal #${idx + 1}`}
+                onClick={() => handleTileClick({ section: 'heals', index: idx })}
+                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? `Хил #${idx + 1} • Клик — переназначить клавишу`
+                    : `Heal #${idx + 1} • Click to rebind`
+                }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
@@ -1039,7 +1222,10 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteHeal(idx, e)}
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteHeal(idx, e);
+                  }}
                   title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
@@ -1047,8 +1233,12 @@ export const ComboSequence: React.FC<Props> = ({
                 </button>
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {item.key || '—'}
@@ -1059,30 +1249,6 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('heals', handleAddHeal, 'Добавить хил', 'Add heal skill')}
         </div>
-
-        {/* Ultra-Minimalist Single-Line Horizontal Editor (Key only) */}
-        {selectedTarget?.section === 'heals' && selectedHealItem && (
-          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={selectedHealItem.key}
-                onChange={(k) => handleUpdateHeal(selectedTarget.index, { key: k })}
-                isCapturing={isEditorKeyCapturing}
-                setIsCapturing={setIsEditorKeyCapturing}
-                isRu={isRu}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedTarget(null)}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              title={isRu ? 'Свернуть' : 'Close'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </section>
 
       {/* =====================================================================
@@ -1112,6 +1278,7 @@ export const ComboSequence: React.FC<Props> = ({
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {mana.map((item, idx) => {
             const isSelected = selectedTarget?.section === 'mana' && selectedTarget.index === idx;
+            const isCapturing = capturingTarget?.section === 'mana' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'mana' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'mana' && dragOver.idx === idx && dragState?.fromIdx !== idx;
@@ -1119,8 +1286,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={`mana_${idx}_${item.key}`}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'mana', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -1148,18 +1317,22 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'mana', index: idx })}
-                className={tileClass(isSelected, isDragged, isDragTarget)}
+                onClick={() => handleTileClick({ section: 'mana', index: idx })}
+                className={tileClass(isSelected, isCapturing, isDragged, isDragTarget)}
                 title={
-                  isRu
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
                     ? `${
                         item.manaKind === 'skill'
                           ? 'Скил'
                           : item.manaKind === 'potion'
                           ? 'Зелье'
                           : 'Вода (вне боя)'
-                      } • МП <${item.mpBelowPercent}%`
-                    : `${item.manaKind} • MP <${item.mpBelowPercent}%`
+                      } • МП <${item.mpBelowPercent}% • Клик — переназначить клавишу`
+                    : `${item.manaKind} • MP <${item.mpBelowPercent}% • Click to rebind`
                 }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
@@ -1168,7 +1341,10 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteMana(idx, e)}
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteMana(idx, e);
+                  }}
                   title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
@@ -1176,8 +1352,12 @@ export const ComboSequence: React.FC<Props> = ({
                 </button>
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {item.key || '—'}
@@ -1198,33 +1378,15 @@ export const ComboSequence: React.FC<Props> = ({
           tourPreviewSection === 'mana') && (
           <div
             data-tour="rotation-mana-editor"
+            onMouseDown={() => setCapturingTarget(null)}
             className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={
-                  selectedTarget?.section === 'mana' && selectedManaItem
-                    ? selectedManaItem.key
-                    : '—'
-                }
-                onChange={(k) => {
-                  if (selectedTarget?.section === 'mana') {
-                    handleUpdateMana(selectedTarget.index, { key: k });
-                  }
-                }}
-                isCapturing={selectedTarget?.section === 'mana' ? isEditorKeyCapturing : false}
-                setIsCapturing={(v) => {
-                  if (selectedTarget?.section === 'mana') setIsEditorKeyCapturing(v);
-                }}
-                isRu={isRu}
-              />
-
-              <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
-
               <InlinePercentInput
                 label={isRu ? 'МП ниже:' : 'MP below:'}
                 value={selectedTarget?.section === 'mana' && selectedManaItem ? manaMpStr : '40'}
                 placeholder="40"
+                onFocus={() => setCapturingTarget(null)}
                 onChange={(raw) => {
                   if (selectedTarget?.section !== 'mana') return;
                   setManaMpStr(raw);
@@ -1282,6 +1444,7 @@ export const ComboSequence: React.FC<Props> = ({
               type="button"
               onClick={() => {
                 setSelectedTarget(null);
+                setCapturingTarget(null);
                 setTourPreviewSection(null);
               }}
               className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
@@ -1313,7 +1476,7 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {flasks.map((item, idx) => {
-            const isSelected = selectedTarget?.section === 'flasks' && selectedTarget.index === idx;
+            const isCapturing = capturingTarget?.section === 'flasks' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'flasks' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'flasks' && dragOver.idx === idx && dragState?.fromIdx !== idx;
@@ -1321,8 +1484,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={`flask_${idx}_${item.key}`}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'flasks', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -1350,9 +1515,17 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'flasks', index: idx })}
-                className={tileClass(isSelected, isDragged, isDragTarget)}
-                title={isRu ? `Фласка #${idx + 1}` : `Flask #${idx + 1}`}
+                onClick={() => handleTileClick({ section: 'flasks', index: idx })}
+                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? `Фласка #${idx + 1} • Клик — переназначить клавишу`
+                    : `Flask #${idx + 1} • Click to rebind`
+                }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
@@ -1360,7 +1533,10 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteFlask(idx, e)}
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteFlask(idx, e);
+                  }}
                   title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
@@ -1368,8 +1544,12 @@ export const ComboSequence: React.FC<Props> = ({
                 </button>
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {item.key || '—'}
@@ -1380,30 +1560,6 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('flasks', handleAddFlask, 'Добавить фласку', 'Add flask')}
         </div>
-
-        {/* Ultra-Minimalist Single-Line Horizontal Editor (Key only) */}
-        {selectedTarget?.section === 'flasks' && selectedFlaskItem && (
-          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={selectedFlaskItem.key}
-                onChange={(k) => handleUpdateFlask(selectedTarget.index, { key: k })}
-                isCapturing={isEditorKeyCapturing}
-                setIsCapturing={setIsEditorKeyCapturing}
-                isRu={isRu}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedTarget(null)}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              title={isRu ? 'Свернуть' : 'Close'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </section>
 
       {/* =====================================================================
@@ -1426,7 +1582,7 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {buffs.map((item, idx) => {
-            const isSelected = selectedTarget?.section === 'buffs' && selectedTarget.index === idx;
+            const isCapturing = capturingTarget?.section === 'buffs' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'buffs' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'buffs' && dragOver.idx === idx && dragState?.fromIdx !== idx;
@@ -1434,8 +1590,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={`buff_${idx}_${item.key}`}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'buffs', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -1463,9 +1621,17 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'buffs', index: idx })}
-                className={tileClass(isSelected, isDragged, isDragTarget)}
-                title={isRu ? `Баф #${idx + 1}` : `Buff #${idx + 1}`}
+                onClick={() => handleTileClick({ section: 'buffs', index: idx })}
+                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? `Баф #${idx + 1} • Клик — переназначить клавишу`
+                    : `Buff #${idx + 1} • Click to rebind`
+                }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
@@ -1473,7 +1639,10 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteBuff(idx, e)}
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteBuff(idx, e);
+                  }}
                   title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
@@ -1481,8 +1650,12 @@ export const ComboSequence: React.FC<Props> = ({
                 </button>
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {item.key || '—'}
@@ -1493,30 +1666,6 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('buffs', handleAddBuff, 'Добавить баф', 'Add self buff')}
         </div>
-
-        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
-        {selectedTarget?.section === 'buffs' && selectedBuffItem && (
-          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={selectedBuffItem.key}
-                onChange={(k) => handleUpdateBuff(selectedTarget.index, { key: k })}
-                isCapturing={isEditorKeyCapturing}
-                setIsCapturing={setIsEditorKeyCapturing}
-                isRu={isRu}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedTarget(null)}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              title={isRu ? 'Свернуть' : 'Close'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </section>
 
       {/* =====================================================================
@@ -1545,8 +1694,8 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {debuffs.map((item, idx) => {
-            const isSelected =
-              selectedTarget?.section === 'debuffs' && selectedTarget.index === idx;
+            const isCapturing =
+              capturingTarget?.section === 'debuffs' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'debuffs' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'debuffs' &&
@@ -1556,8 +1705,10 @@ export const ComboSequence: React.FC<Props> = ({
             return (
               <div
                 key={`debuff_${idx}_${item.key}`}
+                data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  setCapturingTarget(null);
                   setDragState({ section: 'debuffs', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', String(idx));
@@ -1585,9 +1736,17 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => setSelectedTarget({ section: 'debuffs', index: idx })}
-                className={tileClass(isSelected, isDragged, isDragTarget)}
-                title={isRu ? `Дебаф #${idx + 1}` : `Debuff #${idx + 1}`}
+                onClick={() => handleTileClick({ section: 'debuffs', index: idx })}
+                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? `Дебаф #${idx + 1} • Клик — переназначить клавишу`
+                    : `Debuff #${idx + 1} • Click to rebind`
+                }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
@@ -1595,7 +1754,10 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteDebuff(idx, e)}
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteDebuff(idx, e);
+                  }}
                   title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
@@ -1603,8 +1765,12 @@ export const ComboSequence: React.FC<Props> = ({
                 </button>
 
                 <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
-                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
                   }`}
                 >
                   {item.key || '—'}
@@ -1615,30 +1781,6 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('debuffs', handleAddDebuff, 'Добавить дебаф', 'Add debuff')}
         </div>
-
-        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
-        {selectedTarget?.section === 'debuffs' && selectedDebuffItem && (
-          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <InlineKeyControl
-                value={selectedDebuffItem.key}
-                onChange={(k) => handleUpdateDebuff(selectedTarget.index, { key: k })}
-                isCapturing={isEditorKeyCapturing}
-                setIsCapturing={setIsEditorKeyCapturing}
-                isRu={isRu}
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedTarget(null)}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              title={isRu ? 'Свернуть' : 'Close'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </section>
 
       {/* Bottom caption explaining cast times & cooldowns */}
@@ -1653,8 +1795,8 @@ export const ComboSequence: React.FC<Props> = ({
         </div>
         <span className="hidden md:inline text-[10px] text-zinc-400 dark:text-zinc-500">
           {isRu
-            ? 'Клик — редактировать • Перетаскивание — порядок'
-            : 'Click to edit • Drag to reorder'}
+            ? 'Клик — сменить клавишу • Перетаскивание — порядок'
+            : 'Click to rebind • Drag to reorder'}
         </span>
       </div>
     </div>

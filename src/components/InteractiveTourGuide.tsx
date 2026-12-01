@@ -77,9 +77,9 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
       titleRu: '2. Настройка бинда боя',
       titleEn: '2. Combat Bind Editor',
       descRu:
-        'Клик по любой плитке открывает панель редактирования прямо под колонкой. Здесь можно поменять клавишу и выбрать режим: «По очереди» бьёт по порядку, а «По готовности» жмёт умение сразу после отката.',
+        'Нажмите на любую плитку — она замигает для быстрой смены клавиши, а под колонкой откроется выбор режима: «По очереди» бьёт по порядку, «По готовности» жмёт умение сразу после отката.',
       descEn:
-        'Clicking any tile opens the editor directly below the row. Change the key and choose the mode here: "Sequential" casts in order, while "ASAP" uses the skill as soon as it comes off cooldown.',
+        'Click any tile — it blinks so you can press a new key right away, while the panel below lets you switch between "Sequential" (cast in order) and "ASAP" (use as soon as it is off cooldown).',
       preferredPosition: 'bottom',
     },
     {
@@ -107,9 +107,9 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
       titleRu: '5. Настройка бинда маны',
       titleEn: '5. Mana Bind Editor',
       descRu:
-        'Для каждого бинда маны задаётся клавиша, порог «МП ниже, %» (1–100%) и вид: «Скил», «Зелье» или «Вода (вне боя)».',
+        'Клик по плитке позволяет сразу переназначить клавишу, а в панели снизу задаётся порог «МП ниже, %» (1–100%) и вид: «Скил», «Зелье» или «Вода (вне боя)».',
       descEn:
-        'For each mana bind you can set its key, an "MP below, %" threshold (1–100%), and its type: "Skill", "Potion", or "Drink (OOC)".',
+        'Click a tile to rebind its key directly, and use the panel below to set the "MP below, %" threshold (1–100%) and type: "Skill", "Potion", or "Drink (OOC)".',
       preferredPosition: 'top',
     },
     {
