@@ -31,10 +31,14 @@ export interface AppSettings {
   autoRouteMinutes?: number;
   auctionHouseId?: number | null;
   lootMinValue?: number | null;
+  gatherHerbs?: boolean;
+  gatherOre?: boolean;
 }
 
 export interface HealStep {
   key: string;
+  hot?: boolean;
+  durationSec?: number | null;
 }
 
 export interface ManaStep {
@@ -53,6 +57,7 @@ export interface BuffStep {
 
 export interface DebuffStep {
   key: string;
+  durationSec?: number | null;
 }
 
 export interface LootRow {

@@ -201,9 +201,19 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
 
   loot: [
     {
+      targetSelector: '[data-tour="loot-gather-filter"]',
+      titleRu: '1. Фильтр сбора ресурсов',
+      titleEn: '1. Resource Gathering Filter',
+      descRu:
+        'Выберите, что собирать на маршруте: траву, руду или оба ресурса сразу. Можно отключить один из них, чтобы бот собирал только нужный ресурс.',
+      descEn:
+        'Choose what to gather along the route: herbs, ore, or both. Disable one so the bot focuses strictly on a single resource.',
+      preferredPosition: 'bottom',
+    },
+    {
       targetSelector: '[data-tour="loot-auto-toggle"]',
-      titleRu: '1. Умный подбор',
-      titleEn: '1. Smart Filtering',
+      titleRu: '2. Умный подбор с мобов',
+      titleEn: '2. Smart Mob Filtering',
       descRu:
         'Включите автофильтр, чтобы бот сам отдавал приоритет руде, травам и самым дорогим предметам с мобов, а мелочь оставлял на месте.',
       descEn:
@@ -212,8 +222,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="loot-threshold-inputs"]',
-      titleRu: '2. Минимальная цена',
-      titleEn: '2. Minimum Price',
+      titleRu: '3. Минимальная цена',
+      titleEn: '3. Minimum Price',
       descRu:
         'Задайте минимальную стоимость предмета: всё, что дешевле этой суммы, бот не будет подбирать, даже если в сумках много свободного места.',
       descEn:
@@ -222,8 +232,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="loot-now"]',
-      titleRu: '3. Адаптация к зоне',
-      titleEn: '3. Adapts to Your Spot',
+      titleRu: '4. Адаптация к зоне',
+      titleEn: '4. Adapts to Your Spot',
       descRu:
         'Если вы перешли в новую локацию, фильтру не нужна ручная настройка — просто пофармите немного, и он сам подстроится под цены добычи в этом месте.',
       descEn:
@@ -232,8 +242,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="loot-memory"]',
-      titleRu: '4. Память дропа',
-      titleEn: '4. Drop Memory',
+      titleRu: '5. Память дропа',
+      titleEn: '5. Drop Memory',
       descRu:
         'Здесь собирается список всех предметов, которые выпадали с мобов в ваших локациях, вместе с их ценами — удобно проверять, что реально приносит золото.',
       descEn:
@@ -373,6 +383,7 @@ const FALLBACK_SELECTORS: Record<string, string[]> = {
   '[data-tour="rotation-flasks"]': ['[data-tour="rotation-combat"]'],
   '[data-tour="rotation-buffs"]': ['[data-tour="rotation-combat"]'],
   '[data-tour="rotation-debuffs"]': ['[data-tour="rotation-combat"]'],
+  '[data-tour="loot-gather-filter"]': ['[data-tour="loot-card"]'],
   '[data-tour="loot-threshold-inputs"]': ['[data-tour="loot-auto-toggle"]', '[data-tour="loot-card"]'],
   '[data-tour="loot-auto-toggle"]': ['[data-tour="loot-card"]'],
   '[data-tour="loot-now"]': ['[data-tour="loot-card"]'],

@@ -235,17 +235,26 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
   loot: {
     titleRu: 'Фильтр лута',
     titleEn: 'Loot Filter',
-    badgeRu: 'Ценная добыча • Минимум цены • Память дропа',
-    badgeEn: 'Valuable Drops • Price Floor • Drop Memory',
+    badgeRu: 'Трава и руда • Ценная добыча • Память дропа',
+    badgeEn: 'Herbs & Ore • Valuable Drops • Drop Memory',
     icon: Coins,
     introRu:
-      'Настройте, какие предметы бот будет забирать с мобов, чтобы сумки не забивались дешёвым хламом и всегда оставалось место для ценной добычи.',
+      'Выберите, какие ресурсы собирать на маршруте (траву, руду или оба), и настройте подбор предметов с мобов, чтобы сумки не забивались дешёвым хламом.',
     introEn:
-      'Control what items the bot picks up from mobs so your bags stay free of cheap clutter and always have room for valuable loot.',
+      'Choose which resources to gather along the route (herbs, ore, or both) and control mob loot filtering so your bags stay free of cheap clutter.',
     steps: [
       {
-        titleRu: '1. Умный подбор',
-        titleEn: '1. Smart Filtering',
+        titleRu: '1. Фильтр сбора ресурсов',
+        titleEn: '1. Resource Gathering Filter',
+        descRu:
+          'Включайте или отключайте сбор травы и руды по отдельности — можно оставить только один ресурс, чтобы бот не отвлекался на лишнее.',
+        descEn:
+          'Toggle herbs and ore independently — leave just one active so the bot focuses strictly on a single resource.',
+        icon: Layers,
+      },
+      {
+        titleRu: '2. Умный подбор',
+        titleEn: '2. Smart Filtering',
         descRu:
           'Включите автофильтр, чтобы бот сам отдавал приоритет руде, травам и самым дорогим предметам с мобов, а мелочь оставлял на месте.',
         descEn:
@@ -253,22 +262,13 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Sparkles,
       },
       {
-        titleRu: '2. Минимальная цена',
-        titleEn: '2. Minimum Price',
+        titleRu: '3. Минимальная цена',
+        titleEn: '3. Minimum Price',
         descRu:
           'Задайте минимальную стоимость предмета: всё, что дешевле этой суммы, бот не будет подбирать, даже если в сумках много свободного места.',
         descEn:
           'Set a minimum item value: anything worth less than this amount will always be skipped, even when your bags have plenty of space.',
         icon: Coins,
-      },
-      {
-        titleRu: '3. Адаптация к зоне',
-        titleEn: '3. Adapts to Your Spot',
-        descRu:
-          'Если вы перешли в новую локацию, фильтру не нужна ручная настройка — просто пофармите немного, и он сам подстроится под цены добычи в этом месте.',
-        descEn:
-          'When you move to a new zone, no manual tuning is needed — farm for a little while and the filter adjusts to the loot values of that spot.',
-        icon: Zap,
       },
       {
         titleRu: '4. Память дропа',

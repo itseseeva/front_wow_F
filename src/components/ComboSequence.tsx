@@ -12,7 +12,6 @@ import {
   Sword,
   Shield,
   Skull,
-  Info,
 } from 'lucide-react';
 import { Language, Theme } from '../utils/i18n';
 import { soundFx } from '../utils/audio';
@@ -200,6 +199,43 @@ const InlinePercentInput: React.FC<InlinePercentInputProps> = ({
   </div>
 );
 
+interface InlineDurationInputProps {
+  label: string;
+  unit: string;
+  value: string;
+  placeholder: string;
+  onChange: (raw: string) => void;
+  onBlur: () => void;
+  onFocus?: () => void;
+}
+
+const InlineDurationInput: React.FC<InlineDurationInputProps> = ({
+  label,
+  unit,
+  value,
+  placeholder,
+  onChange,
+  onBlur,
+  onFocus,
+}) => (
+  <div className="inline-flex items-center gap-1.5">
+    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">{label}</span>
+    <div className="inline-flex items-center gap-0.5 h-7 px-2 rounded-md border border-black/15 dark:border-white/15 focus-within:border-zinc-950 dark:focus-within:border-white bg-transparent">
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        placeholder={placeholder}
+        onFocus={onFocus}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+        onBlur={onBlur}
+        className="w-9 bg-transparent text-center font-mono tabular-nums font-bold text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none"
+      />
+      <span className="text-[10px] font-mono text-zinc-500">{unit}</span>
+    </div>
+  </div>
+);
+
 export const ComboSequence: React.FC<Props> = ({
   chains,
   onChainsChange,
@@ -248,8 +284,10 @@ export const ComboSequence: React.FC<Props> = ({
   const [dragState, setDragState] = useState<{ section: SectionId; fromIdx: number } | null>(null);
   const [dragOver, setDragOver] = useState<{ section: SectionId; idx: number } | null>(null);
 
-  // Buffered numeric string for smooth editing
+  // Buffered numeric strings for smooth editing
   const [manaMpStr, setManaMpStr] = useState<string>('40');
+  const [healDurationStr, setHealDurationStr] = useState<string>('');
+  const [debuffDurationStr, setDebuffDurationStr] = useState<string>('');
 
   // Non-destructive preview editor state when InteractiveTourGuide highlights an editor of an empty section
   const [tourPreviewSection, setTourPreviewSection] = useState<'combat' | 'mana' | null>(null);
@@ -348,8 +386,14 @@ export const ComboSequence: React.FC<Props> = ({
     if (selectedTarget.section === 'mana') {
       const item = mana[selectedTarget.index];
       if (item) setManaMpStr(String(item.mpBelowPercent ?? 40));
+    } else if (selectedTarget.section === 'heals') {
+      const item = heals[selectedTarget.index];
+      if (item) setHealDurationStr(item.durationSec != null ? String(item.durationSec) : '');
+    } else if (selectedTarget.section === 'debuffs') {
+      const item = debuffs[selectedTarget.index];
+      if (item) setDebuffDurationStr(item.durationSec != null ? String(item.durationSec) : '');
     }
-  }, [selectedTarget, mana]);
+  }, [selectedTarget, mana, heals, debuffs]);
 
   // Cancel blinking tile capture immediately when clicking anywhere outside a bind tile (e.g. MP below input, mode buttons, background)
   useEffect(() => {
@@ -531,11 +575,11 @@ export const ComboSequence: React.FC<Props> = ({
   // ---------- 2. HEALS handlers ----------
   const handleAddHeal = (key: string) => {
     soundFx.playClick();
-    const next: HealStep[] = [...heals, { key: key.toUpperCase() }];
+    const next: HealStep[] = [...heals, { key: key.toUpperCase(), hot: false, durationSec: null }];
     onHealsChange(next);
     setAddingSection(null);
     setCapturingTarget(null);
-    setSelectedTarget(null);
+    setSelectedTarget({ section: 'heals', index: next.length - 1 });
   };
 
   const handleUpdateHeal = (idx: number, patch: Partial<HealStep>) => {
@@ -729,11 +773,11 @@ export const ComboSequence: React.FC<Props> = ({
   // ---------- 6. DEBUFFS handlers ----------
   const handleAddDebuff = (key: string) => {
     soundFx.playClick();
-    const next: DebuffStep[] = [...debuffs, { key: key.toUpperCase() }];
+    const next: DebuffStep[] = [...debuffs, { key: key.toUpperCase(), durationSec: null }];
     onDebuffsChange(next);
     setAddingSection(null);
     setCapturingTarget(null);
-    setSelectedTarget(null);
+    setSelectedTarget({ section: 'debuffs', index: next.length - 1 });
   };
 
   const handleUpdateDebuff = (idx: number, patch: Partial<DebuffStep>) => {
@@ -778,14 +822,20 @@ export const ComboSequence: React.FC<Props> = ({
     if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
   };
 
-  // Active item lookups (only Combat and Mana have extra settings beyond the key)
+  // Active item lookups (Combat, Heals, Mana, and Debuffs have extra settings beyond the key)
   const selectedCombatStep =
     selectedTarget?.section === 'combat'
       ? combatSteps.find((s) => s.id === selectedTarget.stepId) || null
       : null;
 
+  const selectedHealItem =
+    selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
+
   const selectedManaItem =
     selectedTarget?.section === 'mana' ? mana[selectedTarget.index] || null : null;
+
+  const selectedDebuffItem =
+    selectedTarget?.section === 'debuffs' ? debuffs[selectedTarget.index] || null : null;
 
   // Direct keyboard listener when a bind tile is blinking & waiting for a key
   useEffect(() => {
@@ -860,8 +910,13 @@ export const ComboSequence: React.FC<Props> = ({
       document.activeElement.blur();
     }
 
-    // Open inline settings editor only for sections with extra parameters (Combat & Mana)
-    if (target.section === 'combat' || target.section === 'mana') {
+    // Open inline settings editor for sections with extra parameters (Combat, Heals, Mana, Debuffs)
+    if (
+      target.section === 'combat' ||
+      target.section === 'heals' ||
+      target.section === 'mana' ||
+      target.section === 'debuffs'
+    ) {
       setSelectedTarget(target);
     } else {
       setSelectedTarget(null);
@@ -1140,7 +1195,7 @@ export const ComboSequence: React.FC<Props> = ({
       </section>
 
       {/* =====================================================================
-          2. ХИЛ / HEALS (key only)
+          2. ХИЛ / HEALS
           ===================================================================== */}
       <section data-tour="rotation-heals" className={ghostSectionClass}>
         <div className={headerDividerClass}>
@@ -1165,10 +1220,12 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {heals.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'heals' && selectedTarget.index === idx;
             const isCapturing = capturingTarget?.section === 'heals' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'heals' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'heals' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+            const isHot = Boolean(item.hot);
 
             return (
               <div
@@ -1205,20 +1262,26 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragOver(null);
                 }}
                 onClick={() => handleTileClick({ section: 'heals', index: idx })}
-                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                className={tileClass(isSelected, isCapturing, isDragged, isDragTarget)}
                 title={
                   isCapturing
                     ? isRu
                       ? 'Нажмите новую клавишу (Esc — отмена)'
                       : 'Press new key (Esc to cancel)'
                     : isRu
-                    ? `Хил #${idx + 1} • Клик — переназначить клавишу`
-                    : `Heal #${idx + 1} • Click to rebind`
+                    ? `Хил #${idx + 1}${isHot ? ` • HoT${item.durationSec != null ? ` ${item.durationSec} с` : ''}` : ''} • Клик — переназначить клавишу и настроить`
+                    : `Heal #${idx + 1}${isHot ? ` • HoT${item.durationSec != null ? ` ${item.durationSec}s` : ''}` : ''} • Click to rebind & edit`
                 }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
                 </span>
+
+                {isHot && (
+                  <span className="absolute top-0.5 right-1 text-[7px] font-mono font-semibold leading-none text-zinc-500 dark:text-zinc-400 pointer-events-none">
+                    HoT
+                  </span>
+                )}
 
                 <button
                   type="button"
@@ -1243,12 +1306,119 @@ export const ComboSequence: React.FC<Props> = ({
                 >
                   {item.key || '—'}
                 </div>
+
+                {isHot && item.durationSec != null && (
+                  <span className="absolute bottom-0.5 right-1 text-[7px] font-mono tabular-nums font-medium leading-none text-zinc-500 dark:text-zinc-400 pointer-events-none">
+                    {item.durationSec} {isRu ? 'с' : 's'}
+                  </span>
+                )}
               </div>
             );
           })}
 
           {renderAddButton('heals', handleAddHeal, 'Добавить хил', 'Add heal skill')}
         </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor for Heals */}
+        {selectedTarget?.section === 'heals' && selectedHealItem && (
+          <div
+            data-tour="rotation-heals-editor"
+            onMouseDown={() => setCapturingTarget(null)}
+            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHealDurationStr('');
+                    handleUpdateHeal(selectedTarget.index, { hot: false, durationSec: null });
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                    !selectedHealItem.hot
+                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  {isRu ? 'Обычный' : 'Normal'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleUpdateHeal(selectedTarget.index, { hot: true });
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                    Boolean(selectedHealItem.hot)
+                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  HoT
+                </button>
+              </div>
+
+              {Boolean(selectedHealItem.hot) && (
+                <>
+                  <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
+
+                  <InlineDurationInput
+                    label={isRu ? 'Длительность, с:' : 'Duration, s:'}
+                    unit={isRu ? 'с' : 's'}
+                    value={healDurationStr}
+                    placeholder="—"
+                    onFocus={() => setCapturingTarget(null)}
+                    onChange={(raw) => {
+                      setHealDurationStr(raw);
+                      if (raw === '') {
+                        handleUpdateHeal(selectedTarget.index, { durationSec: null });
+                        return;
+                      }
+                      const val = parseInt(raw, 10);
+                      if (!isNaN(val) && val >= 1 && val <= 600) {
+                        handleUpdateHeal(selectedTarget.index, { durationSec: val });
+                      }
+                    }}
+                    onBlur={() => {
+                      const trimmed = healDurationStr.trim();
+                      if (trimmed === '') {
+                        setHealDurationStr('');
+                        handleUpdateHeal(selectedTarget.index, { durationSec: null });
+                        return;
+                      }
+                      const val = parseInt(trimmed, 10);
+                      if (isNaN(val) || val < 1) {
+                        setHealDurationStr('');
+                        handleUpdateHeal(selectedTarget.index, { durationSec: null });
+                        return;
+                      }
+                      const clamped = Math.min(600, Math.max(1, val));
+                      setHealDurationStr(String(clamped));
+                      handleUpdateHeal(selectedTarget.index, { durationSec: clamped });
+                    }}
+                  />
+
+                  <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                    {isRu
+                      ? 'Пусто — бот узнает сам после первого лечения вне боя'
+                      : 'Empty — bot learns it after the first out-of-combat heal'}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                setCapturingTarget(null);
+              }}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* =====================================================================
@@ -1694,6 +1864,7 @@ export const ComboSequence: React.FC<Props> = ({
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
           {debuffs.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'debuffs' && selectedTarget.index === idx;
             const isCapturing =
               capturingTarget?.section === 'debuffs' && capturingTarget.index === idx;
             const isDragged = dragState?.section === 'debuffs' && dragState.fromIdx === idx;
@@ -1737,15 +1908,15 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragOver(null);
                 }}
                 onClick={() => handleTileClick({ section: 'debuffs', index: idx })}
-                className={tileClass(false, isCapturing, isDragged, isDragTarget)}
+                className={tileClass(isSelected, isCapturing, isDragged, isDragTarget)}
                 title={
                   isCapturing
                     ? isRu
                       ? 'Нажмите новую клавишу (Esc — отмена)'
                       : 'Press new key (Esc to cancel)'
                     : isRu
-                    ? `Дебаф #${idx + 1} • Клик — переназначить клавишу`
-                    : `Debuff #${idx + 1} • Click to rebind`
+                    ? `Дебаф #${idx + 1}${item.durationSec != null ? ` • ${item.durationSec} с` : ''} • Клик — переназначить клавишу и настроить`
+                    : `Debuff #${idx + 1}${item.durationSec != null ? ` • ${item.durationSec}s` : ''} • Click to rebind & edit`
                 }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
@@ -1775,30 +1946,84 @@ export const ComboSequence: React.FC<Props> = ({
                 >
                   {item.key || '—'}
                 </div>
+
+                {item.durationSec != null && (
+                  <span className="absolute bottom-0.5 right-1 text-[7px] font-mono tabular-nums font-medium leading-none text-zinc-500 dark:text-zinc-400 pointer-events-none">
+                    {item.durationSec} {isRu ? 'с' : 's'}
+                  </span>
+                )}
               </div>
             );
           })}
 
           {renderAddButton('debuffs', handleAddDebuff, 'Добавить дебаф', 'Add debuff')}
         </div>
-      </section>
 
-      {/* Bottom caption explaining cast times & cooldowns */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10 dark:border-white/[0.08] text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-        <div className="flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
-          <span>
-            {isRu
-              ? 'время каста и откаты бот узнаёт из игры (слоты 1–12 основной панели)'
-              : 'bot reads cast times and cooldowns from the game (action bar slots 1–12)'}
-          </span>
-        </div>
-        <span className="hidden md:inline text-[10px] text-zinc-400 dark:text-zinc-500">
-          {isRu
-            ? 'Клик — сменить клавишу • Перетаскивание — порядок'
-            : 'Click to rebind • Drag to reorder'}
-        </span>
-      </div>
+        {/* Ultra-Minimalist Single-Line Horizontal Editor for Debuffs */}
+        {selectedTarget?.section === 'debuffs' && selectedDebuffItem && (
+          <div
+            data-tour="rotation-debuffs-editor"
+            onMouseDown={() => setCapturingTarget(null)}
+            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineDurationInput
+                label={isRu ? 'Длительность, с:' : 'Duration, s:'}
+                unit={isRu ? 'с' : 's'}
+                value={debuffDurationStr}
+                placeholder="—"
+                onFocus={() => setCapturingTarget(null)}
+                onChange={(raw) => {
+                  setDebuffDurationStr(raw);
+                  if (raw === '') {
+                    handleUpdateDebuff(selectedTarget.index, { durationSec: null });
+                    return;
+                  }
+                  const val = parseInt(raw, 10);
+                  if (!isNaN(val) && val >= 1 && val <= 600) {
+                    handleUpdateDebuff(selectedTarget.index, { durationSec: val });
+                  }
+                }}
+                onBlur={() => {
+                  const trimmed = debuffDurationStr.trim();
+                  if (trimmed === '') {
+                    setDebuffDurationStr('');
+                    handleUpdateDebuff(selectedTarget.index, { durationSec: null });
+                    return;
+                  }
+                  const val = parseInt(trimmed, 10);
+                  if (isNaN(val) || val < 1) {
+                    setDebuffDurationStr('');
+                    handleUpdateDebuff(selectedTarget.index, { durationSec: null });
+                    return;
+                  }
+                  const clamped = Math.min(600, Math.max(1, val));
+                  setDebuffDurationStr(String(clamped));
+                  handleUpdateDebuff(selectedTarget.index, { durationSec: clamped });
+                }}
+              />
+
+              <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                {isRu
+                  ? 'Бот обновит дебаф, когда он спадёт. Пусто — один раз на цель'
+                  : 'Bot refreshes the debuff when it expires. Empty — cast once per target'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                setCapturingTarget(null);
+              }}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

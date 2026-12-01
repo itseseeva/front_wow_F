@@ -67,13 +67,27 @@ function formatDuration(totalSeconds: number): string {
 const clampNumber = (val: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, val));
 
+const normalizeDurationSec = (val: unknown): number | null => {
+  if (val === null || val === undefined || val === '') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return null;
+  const rounded = Math.round(num);
+  if (rounded < 1) return null;
+  return Math.min(600, rounded);
+};
+
 function normalizeHealSteps(raw: unknown): HealStep[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-    .map((item) => ({
-      key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
-    }));
+    .map((item) => {
+      const hot = Boolean(item.hot);
+      return {
+        key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+        hot,
+        durationSec: hot ? normalizeDurationSec(item.durationSec) : null,
+      };
+    });
 }
 
 function normalizeManaSteps(raw: unknown): ManaStep[] {
@@ -118,6 +132,7 @@ function normalizeDebuffSteps(raw: unknown): DebuffStep[] {
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item) => ({
       key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+      durationSec: normalizeDurationSec(item.durationSec),
     }));
 }
 
@@ -358,6 +373,8 @@ export const App: React.FC = () => {
     let autoRouteMinutes = 30;
     let auctionHouseId: number | null = null;
     let lootMinValue: number | null = null;
+    let gatherHerbs = true;
+    let gatherOre = true;
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -380,6 +397,12 @@ export const App: React.FC = () => {
         if (parsed.autoRouteMinutes != null) autoRouteMinutes = Number(parsed.autoRouteMinutes);
         if (parsed.auctionHouseId !== undefined) auctionHouseId = parsed.auctionHouseId != null ? Number(parsed.auctionHouseId) : null;
         if (parsed.lootMinValue !== undefined) lootMinValue = parsed.lootMinValue != null ? Number(parsed.lootMinValue) : null;
+        if (parsed.gatherHerbs !== undefined) gatherHerbs = Boolean(parsed.gatherHerbs);
+        if (parsed.gatherOre !== undefined) gatherOre = Boolean(parsed.gatherOre);
+        if (!gatherHerbs && !gatherOre) {
+          gatherHerbs = true;
+          gatherOre = true;
+        }
       } catch (e) {}
     }
     return {
@@ -396,6 +419,8 @@ export const App: React.FC = () => {
       autoRouteMinutes,
       auctionHouseId,
       lootMinValue,
+      gatherHerbs,
+      gatherOre,
     };
   });
 
@@ -585,6 +610,8 @@ export const App: React.FC = () => {
           autoRouteMinutes: customSettings.autoRouteMinutes != null ? Number(customSettings.autoRouteMinutes) : 30,
           auctionHouseId: customSettings.auctionHouseId !== undefined ? (customSettings.auctionHouseId != null ? Number(customSettings.auctionHouseId) : null) : null,
           lootMinValue: customSettings.lootMinValue !== undefined ? (customSettings.lootMinValue != null ? Number(customSettings.lootMinValue) : null) : null,
+          gatherHerbs: customSettings.gatherHerbs !== false,
+          gatherOre: customSettings.gatherOre !== false,
         },
         chains: [
           {
@@ -791,6 +818,16 @@ export const App: React.FC = () => {
                 autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 30),
                 auctionHouseId: parsed.settings.auctionHouseId !== undefined ? (parsed.settings.auctionHouseId != null ? Number(parsed.settings.auctionHouseId) : null) : (prev.auctionHouseId ?? null),
                 lootMinValue: parsed.settings.lootMinValue !== undefined ? (parsed.settings.lootMinValue != null ? Number(parsed.settings.lootMinValue) : null) : (prev.lootMinValue ?? null),
+                gatherHerbs: (() => {
+                  const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
+                  const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
+                  return !h && !o ? true : h;
+                })(),
+                gatherOre: (() => {
+                  const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
+                  const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
+                  return !h && !o ? true : o;
+                })(),
               }));
             }
 
@@ -2108,15 +2145,6 @@ export const App: React.FC = () => {
                         ? 'Бой, хил, мана, фласки, бафы на себя и дебафы'
                         : 'Combat, heals, mana, flasks, self buffs, and debuffs'}
                     </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] 2xl:text-xs font-mono text-zinc-600 dark:text-zinc-400">
-                      {isRu ? 'Режим: ' : 'Mode: '}
-                      <strong className="text-zinc-950 dark:text-white font-semibold">
-                        {isRu ? 'Сбор' : 'Gather'}
-                      </strong>
-                    </span>
                   </div>
                 </div>
 

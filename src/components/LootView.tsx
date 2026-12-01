@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Coins, RefreshCw, ChevronDown, ChevronRight, Check } from 'lucide-react';
+import { Coins, RefreshCw, ChevronDown, ChevronRight, Check, Filter, Leaf, Pickaxe } from 'lucide-react';
 import { AppSettings, LootFilterSource, LootFilterStatus, LootMemory } from '../types';
 import { soundFx } from '../utils/audio';
 import { getPywebviewApi } from '../utils/pywebviewBridge';
@@ -56,6 +56,8 @@ export const LootView: React.FC<LootViewProps> = ({
 }) => {
   const isRu = language === 'ru';
   const isAuto = settings.lootMinValue === null || settings.lootMinValue === undefined;
+  const gatherHerbs = settings.gatherHerbs !== false;
+  const gatherOre = settings.gatherOre !== false;
 
   const [goldVal, setGoldVal] = useState<number>(() => {
     if (settings.lootMinValue === null || settings.lootMinValue === undefined) return 0;
@@ -166,6 +168,39 @@ export const LootView: React.FC<LootViewProps> = ({
     return () => window.removeEventListener('wowbot:loot-filter', handleLootFilter);
   }, []);
 
+  const handleToggleGatherResource = (resource: 'herbs' | 'ore') => {
+    soundFx.playClick();
+    const nextHerbs = resource === 'herbs' ? !gatherHerbs : gatherHerbs;
+    const nextOre = resource === 'ore' ? !gatherOre : gatherOre;
+
+    if (!nextHerbs && !nextOre) {
+      if (onToast) {
+        onToast(
+          isRu
+            ? 'Хотя бы один ресурс должен быть включён'
+            : 'At least one resource must remain enabled'
+        );
+      }
+      return;
+    }
+
+    onSettingsChange({
+      ...settings,
+      gatherHerbs: nextHerbs,
+      gatherOre: nextOre,
+    });
+
+    if (onToast) {
+      if (nextHerbs && nextOre) {
+        onToast(isRu ? 'Сбор: трава и руда' : 'Gathering: herbs & ore');
+      } else if (nextHerbs) {
+        onToast(isRu ? 'Сбор: только трава' : 'Gathering: herbs only');
+      } else {
+        onToast(isRu ? 'Сбор: только руда' : 'Gathering: ore only');
+      }
+    }
+  };
+
   const handleToggleAuto = () => {
     soundFx.playClick();
     if (isAuto) {
@@ -260,18 +295,144 @@ export const LootView: React.FC<LootViewProps> = ({
     return isRu ? `обновлено ${timeStr}` : `updated ${timeStr}`;
   }, [lootMemory, isRu]);
 
+  const gatherSummaryLabel =
+    gatherHerbs && gatherOre
+      ? isRu
+        ? 'Трава и руда'
+        : 'Herbs & Ore'
+      : gatherHerbs
+      ? isRu
+        ? 'Только трава'
+        : 'Herbs only'
+      : isRu
+      ? 'Только руда'
+      : 'Ore only';
+
   return (
     <div className="w-full max-w-3xl 2xl:max-w-5xl mx-auto flex flex-col gap-5 pt-2 sm:pt-3 pb-20 px-3 sm:px-6 select-none animate-fadeIn text-zinc-900 dark:text-zinc-100">
       {/* =========================================================================
+          0. ФИЛЬТР СБОРА РЕСУРСОВ (Трава / Руда)
+          ========================================================================= */}
+      <div data-tour="loot-gather-filter" className="flex flex-col gap-3 bg-transparent">
+        <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-black/10 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-zinc-500 dark:text-zinc-400" strokeWidth={1.5} />
+            <h1 className="text-sm sm:text-base font-semibold font-mono tracking-wide text-zinc-800 dark:text-zinc-100">
+              {isRu ? 'Фильтр сбора ресурсов' : 'Resource Gathering Filter'}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 dark:text-zinc-400">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-500" />
+            <span className="font-semibold text-zinc-700 dark:text-zinc-200">
+              {gatherSummaryLabel}
+            </span>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-zinc-500 font-mono leading-snug">
+          {isRu
+            ? 'Выберите, что бот будет собирать по маршруту. Отключите лишнее, чтобы собирать только один ресурс.'
+            : 'Choose what the bot gathers along the route. Turn one off to farm only a single resource.'}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* Herbs toggle card */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={gatherHerbs}
+            onClick={() => handleToggleGatherResource('herbs')}
+            className={`py-2 px-2.5 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+              gatherHerbs ? 'opacity-100' : 'opacity-55 hover:opacity-85'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Leaf
+                className={`w-4 h-4 shrink-0 transition-colors ${
+                  gatherHerbs
+                    ? 'text-zinc-900 dark:text-white'
+                    : 'text-zinc-400 dark:text-zinc-500'
+                }`}
+                strokeWidth={1.6}
+              />
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs sm:text-sm font-mono font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                  {isRu ? 'Трава' : 'Herbs'}
+                </span>
+                <span className="text-[11px] font-mono text-zinc-500 truncate">
+                  {isRu ? 'Кусты и травы' : 'Herb nodes'}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 ${
+                gatherHerbs ? 'bg-zinc-700 dark:bg-zinc-300' : 'bg-zinc-300 dark:bg-zinc-700'
+              }`}
+            >
+              <div
+                className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
+                  gatherHerbs ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </div>
+          </button>
+
+          {/* Ore toggle card */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={gatherOre}
+            onClick={() => handleToggleGatherResource('ore')}
+            className={`py-2 px-2.5 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+              gatherOre ? 'opacity-100' : 'opacity-55 hover:opacity-85'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Pickaxe
+                className={`w-4 h-4 shrink-0 transition-colors ${
+                  gatherOre
+                    ? 'text-zinc-900 dark:text-white'
+                    : 'text-zinc-400 dark:text-zinc-500'
+                }`}
+                strokeWidth={1.6}
+              />
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs sm:text-sm font-mono font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                  {isRu ? 'Руда' : 'Ore'}
+                </span>
+                <span className="text-[11px] font-mono text-zinc-500 truncate">
+                  {isRu ? 'Рудные жилы' : 'Mineral veins'}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors duration-200 ease-in-out shrink-0 ${
+                gatherOre ? 'bg-zinc-700 dark:bg-zinc-300' : 'bg-zinc-300 dark:bg-zinc-700'
+              }`}
+            >
+              <div
+                className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
+                  gatherOre ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* =========================================================================
           1. ФИЛЬТР ДОБЫЧИ С МОБОВ (Переключатель «Авто» + Золото/Серебро)
           ========================================================================= */}
-      <div data-tour="loot-card" className="flex flex-col gap-3 bg-transparent">
+      <div data-tour="loot-card" className="flex flex-col gap-3 pt-4 border-t border-black/10 dark:border-white/[0.08] bg-transparent">
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-black/10 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
             <Coins className="w-4 h-4 text-zinc-500 dark:text-zinc-400" strokeWidth={1.5} />
-            <h1 className="text-sm sm:text-base font-semibold font-mono tracking-wide text-zinc-800 dark:text-zinc-100">
+            <h2 className="text-sm sm:text-base font-semibold font-mono tracking-wide text-zinc-800 dark:text-zinc-100">
               {isRu ? 'Фильтр добычи с мобов' : 'Mob Loot Filter'}
-            </h1>
+            </h2>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 dark:text-zinc-400">

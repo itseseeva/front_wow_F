@@ -218,10 +218,6 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
                   ? 'Справа открыт редактор ротации. Настройте шаги заклинаний, тайминги каста и привязку клавиш.'
                   : 'Rotation editor is open on the right. Configure spell sequence, cast timings, and keybindings.'}
               </p>
-              <div className="flex items-center justify-between pt-2 border-t border-transparent text-zinc-600 dark:text-zinc-400">
-                <span>{isRu ? 'Режим:' : 'Mode:'}</span>
-                <span className="font-mono text-zinc-950 dark:text-zinc-200 font-semibold">{isRu ? 'Сбор' : 'Gather'}</span>
-              </div>
             </div>
 
             {onOpenSectionHelp && (
