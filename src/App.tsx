@@ -25,6 +25,11 @@ import {
   LootStatus,
   AutoRouteStatus,
   TerrainStatus,
+  HealStep,
+  ManaStep,
+  FlaskStep,
+  BuffStep,
+  DebuffStep,
 } from './types';
 import { soundFx } from './utils/audio';
 import { SpecularCard } from './components/ui/Specular';
@@ -57,6 +62,198 @@ function formatDuration(totalSeconds: number): string {
     return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+const clampNumber = (val: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, val));
+
+function normalizeHealSteps(raw: unknown): HealStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+    }));
+}
+
+function normalizeManaSteps(raw: unknown): ManaStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => {
+      const kind =
+        item.manaKind === 'skill' || item.manaKind === 'potion' || item.manaKind === 'drink'
+          ? item.manaKind
+          : 'drink';
+      const mpRaw = Number(item.mpBelowPercent);
+      return {
+        key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+        mpBelowPercent: Number.isFinite(mpRaw) ? Math.round(clampNumber(mpRaw, 1, 100)) : 40,
+        manaKind: kind,
+      };
+    });
+}
+
+function normalizeFlaskSteps(raw: unknown): FlaskStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+    }));
+}
+
+function normalizeBuffSteps(raw: unknown): BuffStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+    }));
+}
+
+function normalizeDebuffSteps(raw: unknown): DebuffStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      key: typeof item.key === 'string' ? item.key.toUpperCase() : '',
+    }));
+}
+
+function migrateLegacyRotationSteps(
+  rawChains: ComboChain[],
+  rawHeals: HealStep[],
+  rawMana: ManaStep[],
+  rawFlasks: FlaskStep[]
+): { chains: ComboChain[]; heals: HealStep[]; mana: ManaStep[]; flasks: FlaskStep[] } {
+  const nextHeals = [...rawHeals];
+  const nextMana = [...rawMana];
+  const nextFlasks = [...rawFlasks];
+  const nextChains = rawChains.map((chain, idx) => {
+    if (idx !== 0) return chain;
+    const keptSteps = [];
+    for (const step of chain.steps || []) {
+      if (step.stepType === 'water') {
+        const mpVal =
+          step.mpBelowPercent != null && Number.isFinite(Number(step.mpBelowPercent))
+            ? Math.round(clampNumber(Number(step.mpBelowPercent), 1, 100))
+            : 40;
+        const migrated: ManaStep = {
+          key: (step.key || '').toUpperCase(),
+          mpBelowPercent: mpVal,
+          manaKind: 'drink',
+        };
+        const alreadyExists = nextMana.some(
+          (m) =>
+            m.key === migrated.key &&
+            m.manaKind === migrated.manaKind &&
+            m.mpBelowPercent === migrated.mpBelowPercent
+        );
+        if (!alreadyExists) {
+          nextMana.push(migrated);
+        }
+        continue;
+      }
+      if (step.stepType === 'potion') {
+        const migrated: FlaskStep = {
+          key: (step.key || '').toUpperCase(),
+        };
+        const alreadyExists = nextFlasks.some((f) => f.key === migrated.key);
+        if (!alreadyExists) {
+          nextFlasks.push(migrated);
+        }
+        continue;
+      }
+      if (step.stepType === 'paw') {
+        continue;
+      }
+      if (step.hpBelowPercent != null && Number.isFinite(Number(step.hpBelowPercent))) {
+        const migrated: HealStep = {
+          key: (step.key || '').toUpperCase(),
+        };
+        const alreadyExists = nextHeals.some((h) => h.key === migrated.key);
+        if (!alreadyExists) {
+          nextHeals.push(migrated);
+        }
+        continue;
+      }
+      keptSteps.push(step);
+    }
+    return { ...chain, steps: keptSteps };
+  });
+  return { chains: nextChains, heals: nextHeals, mana: nextMana, flasks: nextFlasks };
+}
+
+function loadInitialRotationFromStorage(): {
+  chains: ComboChain[];
+  heals: HealStep[];
+  mana: ManaStep[];
+  flasks: FlaskStep[];
+  buffs: BuffStep[];
+  debuffs: DebuffStep[];
+} {
+  let initialChains: ComboChain[] = DEFAULT_COMBO_CHAINS;
+  const savedChains = localStorage.getItem('wowbot_rotation');
+  if (savedChains) {
+    try {
+      const parsed = JSON.parse(savedChains);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        initialChains = parsed.map((c: any) => ({
+          ...c,
+          steps: (c.steps || []).map((s: any, idx: number) => ({
+            id: s.id || `step_${idx + 1}`,
+            key: s.key || '',
+            castTimeSeconds: s.castTimeSeconds ?? 0,
+            repeatCount: s.repeatCount ?? 1,
+            independent: Boolean(s.independent),
+            skillCooldownSeconds: s.skillCooldownSeconds != null ? Number(s.skillCooldownSeconds) : 0,
+            hpBelowPercent: s.hpBelowPercent != null ? Number(s.hpBelowPercent) : null,
+            stepType:
+              s.stepType === 'water' || s.stepType === 'paw' || s.stepType === 'potion'
+                ? s.stepType
+                : 'skill',
+            mpBelowPercent: s.mpBelowPercent != null ? Number(s.mpBelowPercent) : null,
+            actionType: 'press' as const,
+          })),
+        }));
+      }
+    } catch {}
+  }
+
+  let initialHeals: HealStep[] = [];
+  let initialMana: ManaStep[] = [];
+  let initialFlasks: FlaskStep[] = [];
+  let initialBuffs: BuffStep[] = [];
+  let initialDebuffs: DebuffStep[] = [];
+  const savedExtras = localStorage.getItem('wowbot_rotation_extras');
+  if (savedExtras) {
+    try {
+      const parsedExtras = JSON.parse(savedExtras);
+      if (parsedExtras && typeof parsedExtras === 'object') {
+        initialHeals = normalizeHealSteps(parsedExtras.heals);
+        initialMana = normalizeManaSteps(parsedExtras.mana);
+        initialFlasks = normalizeFlaskSteps(parsedExtras.flasks);
+        initialBuffs = normalizeBuffSteps(parsedExtras.buffs);
+        initialDebuffs = normalizeDebuffSteps(parsedExtras.debuffs);
+      }
+    } catch {}
+  }
+
+  const migrated = migrateLegacyRotationSteps(
+    initialChains,
+    initialHeals,
+    initialMana,
+    initialFlasks
+  );
+  return {
+    chains: migrated.chains,
+    heals: migrated.heals,
+    mana: migrated.mana,
+    flasks: migrated.flasks,
+    buffs: initialBuffs,
+    debuffs: initialDebuffs,
+  };
 }
 
 const BROWSER_MOCK_ROUTES: RouteItem[] = [
@@ -134,33 +331,17 @@ export const App: React.FC = () => {
   // in pywebview starts empty until list_routes() responds; mock routes are browser-only)
   const [routes, setRoutes] = useState<RouteItem[]>([]);
 
-  // Combo Chains
-  const [chains, setChains] = useState<ComboChain[]>(() => {
-    const saved = localStorage.getItem('wowbot_rotation');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((c: any) => ({
-            ...c,
-            steps: (c.steps || []).map((s: any, idx: number) => ({
-              id: s.id || `step_${idx + 1}`,
-              key: s.key || '',
-              castTimeSeconds: s.castTimeSeconds ?? 1.5,
-              repeatCount: s.repeatCount ?? 1,
-              independent: Boolean(s.independent),
-              skillCooldownSeconds: s.skillCooldownSeconds != null ? Number(s.skillCooldownSeconds) : 0,
-              hpBelowPercent: s.hpBelowPercent != null ? Number(s.hpBelowPercent) : null,
-              stepType: s.stepType === 'water' ? 'water' : s.stepType === 'paw' ? 'paw' : 'skill',
-              mpBelowPercent: s.mpBelowPercent != null ? Number(s.mpBelowPercent) : null,
-              actionType: 'press' as const,
-            })),
-          }));
-        }
-      } catch (e) {}
-    }
-    return DEFAULT_COMBO_CHAINS;
-  });
+  // Combo Chains & 6-section rotation extras
+  const initialRotationRef = useRef<ReturnType<typeof loadInitialRotationFromStorage> | null>(null);
+  if (initialRotationRef.current === null) {
+    initialRotationRef.current = loadInitialRotationFromStorage();
+  }
+  const [chains, setChains] = useState<ComboChain[]>(() => initialRotationRef.current!.chains);
+  const [heals, setHeals] = useState<HealStep[]>(() => initialRotationRef.current!.heals);
+  const [mana, setMana] = useState<ManaStep[]>(() => initialRotationRef.current!.mana);
+  const [flasks, setFlasks] = useState<FlaskStep[]>(() => initialRotationRef.current!.flasks);
+  const [buffs, setBuffs] = useState<BuffStep[]>(() => initialRotationRef.current!.buffs);
+  const [debuffs, setDebuffs] = useState<DebuffStep[]>(() => initialRotationRef.current!.debuffs);
 
   // App Settings: Default mode is always 'gather'
   const [settings, setSettings] = useState<AppSettings>(() => {
@@ -314,6 +495,13 @@ export const App: React.FC = () => {
   }, [chains]);
 
   useEffect(() => {
+    localStorage.setItem(
+      'wowbot_rotation_extras',
+      JSON.stringify({ heals, mana, flasks, buffs, debuffs })
+    );
+  }, [heals, mana, flasks, buffs, debuffs]);
+
+  useEffect(() => {
     localStorage.setItem('wowbot_lang', language);
     setSettings((prev) => {
       if (language === 'en' && (prev.clearTargetKey === 'Э' || prev.clearTargetKey === 'э')) {
@@ -355,7 +543,14 @@ export const App: React.FC = () => {
     async (
       customChains = chains,
       customSettings = settings,
-      customSchedule = scheduleSettings
+      customSchedule = scheduleSettings,
+      customExtras?: {
+        heals?: HealStep[];
+        mana?: ManaStep[];
+        flasks?: FlaskStep[];
+        buffs?: BuffStep[];
+        debuffs?: DebuffStep[];
+      }
     ) => {
       // Validate schedule before saving
       const valError = validateScheduleSettings(customSchedule, language === 'ru');
@@ -365,6 +560,12 @@ export const App: React.FC = () => {
       } else {
         setScheduleError(null);
       }
+
+      const effectiveHeals = customExtras?.heals ?? heals;
+      const effectiveMana = customExtras?.mana ?? mana;
+      const effectiveFlasks = customExtras?.flasks ?? flasks;
+      const effectiveBuffs = customExtras?.buffs ?? buffs;
+      const effectiveDebuffs = customExtras?.debuffs ?? debuffs;
 
       const mainChain = customChains[0] || { steps: [] };
       const configObj = {
@@ -387,18 +588,27 @@ export const App: React.FC = () => {
         },
         chains: [
           {
-            steps: (mainChain.steps || []).map((s) => ({
-              key: s.key || '',
-              castTimeSeconds: s.castTimeSeconds ?? 1.5,
-              skillCooldownSeconds: s.skillCooldownSeconds ?? 0,
-              repeatCount: s.repeatCount ?? 1,
-              independent: Boolean(s.independent),
-              hpBelowPercent: s.hpBelowPercent != null ? Number(s.hpBelowPercent) : null,
-              stepType: s.stepType === 'water' ? 'water' : s.stepType === 'paw' ? 'paw' : 'skill',
-              mpBelowPercent: s.mpBelowPercent != null ? Number(s.mpBelowPercent) : null,
-            })),
+            steps: (mainChain.steps || [])
+              .filter(
+                (s) =>
+                  s.stepType !== 'water' &&
+                  s.stepType !== 'potion' &&
+                  s.stepType !== 'paw' &&
+                  s.hpBelowPercent == null
+              )
+              .map((s) => ({
+                key: s.key || '',
+                repeatCount: s.repeatCount ?? 1,
+                independent: Boolean(s.independent),
+                stepType: s.stepType || 'skill',
+              })),
           },
         ],
+        heals: normalizeHealSteps(effectiveHeals),
+        mana: normalizeManaSteps(effectiveMana),
+        flasks: normalizeFlaskSteps(effectiveFlasks),
+        buffs: normalizeBuffSteps(effectiveBuffs),
+        debuffs: normalizeDebuffSteps(effectiveDebuffs),
         schedule: customSchedule,
       };
 
@@ -422,7 +632,7 @@ export const App: React.FC = () => {
       }
       return true;
     },
-    [chains, settings, scheduleSettings, language]
+    [chains, settings, scheduleSettings, heals, mana, flasks, buffs, debuffs, language]
   );
 
   // Debounced autosave on chain/settings edit (only after successful load_config)
@@ -442,7 +652,7 @@ export const App: React.FC = () => {
       saveCurrentConfigToBackend();
     }, 600);
     return () => clearTimeout(timer);
-  }, [chains, settings, scheduleSettings, saveCurrentConfigToBackend]);
+  }, [chains, settings, scheduleSettings, heals, mana, flasks, buffs, debuffs, saveCurrentConfigToBackend]);
 
   const clearStopGuardTimer = useCallback(() => {
     if (stopGuardTimerRef.current !== null) {
@@ -584,31 +794,57 @@ export const App: React.FC = () => {
               }));
             }
 
-            // Restore ComboChains
+            // Restore ComboChains & top-level heals/mana/flasks/buffs/debuffs (with legacy migration)
+            const loadedHeals = normalizeHealSteps(parsed.heals);
+            const loadedMana = normalizeManaSteps(parsed.mana);
+            const loadedFlasks = normalizeFlaskSteps(parsed.flasks);
+            const loadedBuffs = normalizeBuffSteps(parsed.buffs);
+            const loadedDebuffs = normalizeDebuffSteps(parsed.debuffs);
+
             if (Array.isArray(parsed.chains) && parsed.chains.length > 0) {
               didHydrateState = true;
-              setChains((prev) =>
-                parsed.chains.map((chain: any, cIdx: number) => {
-                  const existingChain = prev[cIdx] || DEFAULT_COMBO_CHAINS[0];
-                  return {
-                    ...existingChain,
-                    id: chain.id || existingChain.id || `chain_${cIdx + 1}`,
-                    name: chain.name || existingChain.name || (cIdx === 0 ? 'Основная ротация' : `Цепочка ${cIdx + 1}`),
-                    steps: (chain.steps || []).map((step: any, sIdx: number) => ({
-                      id: step.id || `step_${sIdx + 1}`,
-                      key: step.key || '',
-                      castTimeSeconds: step.castTimeSeconds ?? 1.5,
-                      skillCooldownSeconds: step.skillCooldownSeconds != null ? Number(step.skillCooldownSeconds) : 0,
-                      repeatCount: step.repeatCount ?? 1,
-                      independent: Boolean(step.independent),
-                      hpBelowPercent: step.hpBelowPercent != null ? Number(step.hpBelowPercent) : null,
-                      stepType: step.stepType === 'water' ? 'water' : step.stepType === 'paw' ? 'paw' : 'skill',
-                      mpBelowPercent: step.mpBelowPercent != null ? Number(step.mpBelowPercent) : null,
-                      actionType: 'press' as const,
-                    })),
-                  };
-                })
+              const rawLoadedChains: ComboChain[] = parsed.chains.map((chain: any, cIdx: number) => {
+                const fallbackChain = DEFAULT_COMBO_CHAINS[cIdx] || DEFAULT_COMBO_CHAINS[0];
+                return {
+                  ...fallbackChain,
+                  id: chain.id || fallbackChain.id || `chain_${cIdx + 1}`,
+                  name: chain.name || fallbackChain.name || (cIdx === 0 ? 'Основная ротация' : `Цепочка ${cIdx + 1}`),
+                  steps: (chain.steps || []).map((step: any, sIdx: number) => ({
+                    id: step.id || `step_${sIdx + 1}`,
+                    key: step.key || '',
+                    castTimeSeconds: 0,
+                    skillCooldownSeconds: 0,
+                    repeatCount: step.repeatCount ?? 1,
+                    independent: Boolean(step.independent),
+                    hpBelowPercent: step.hpBelowPercent != null ? Number(step.hpBelowPercent) : null,
+                    stepType:
+                      step.stepType === 'water' || step.stepType === 'paw' || step.stepType === 'potion'
+                        ? step.stepType
+                        : 'skill',
+                    mpBelowPercent: step.mpBelowPercent != null ? Number(step.mpBelowPercent) : null,
+                    actionType: 'press' as const,
+                  })),
+                };
+              });
+              const migrated = migrateLegacyRotationSteps(
+                rawLoadedChains,
+                loadedHeals,
+                loadedMana,
+                loadedFlasks
               );
+              setChains(migrated.chains);
+              setHeals(migrated.heals);
+              setMana(migrated.mana);
+              setFlasks(migrated.flasks);
+              setBuffs(loadedBuffs);
+              setDebuffs(loadedDebuffs);
+            } else {
+              didHydrateState = true;
+              setHeals(loadedHeals);
+              setMana(loadedMana);
+              setFlasks(loadedFlasks);
+              setBuffs(loadedBuffs);
+              setDebuffs(loadedDebuffs);
             }
 
             // Restore ScheduleSettings
@@ -1728,6 +1964,11 @@ export const App: React.FC = () => {
     const output = {
       settings,
       chains,
+      heals,
+      mana,
+      flasks,
+      buffs,
+      debuffs,
       routes,
     };
     const jsonStr = JSON.stringify(output, null, 2);
@@ -1864,8 +2105,8 @@ export const App: React.FC = () => {
                     </h1>
                     <p className="text-[11px] 2xl:text-xs text-zinc-500 mt-0.5 font-mono">
                       {isRu
-                        ? 'Последовательность заклинаний, тайминги каста, кулдауны и клавиши'
-                        : 'Spell sequence, cast timings, cooldowns, and action keys'}
+                        ? 'Бой, хил, мана, фласки, бафы на себя и дебафы'
+                        : 'Combat, heals, mana, flasks, self buffs, and debuffs'}
                     </p>
                   </div>
 
@@ -1879,12 +2120,37 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Full Original ComboSequence Component with sleek styling */}
+                {/* 6-Section Monochrome Combat Rotation & Binds Editor */}
                 <ComboSequence
                   chains={chains}
                   onChainsChange={(newChains) => {
                     setChains(newChains);
                     saveCurrentConfigToBackend(newChains, settings, scheduleSettings);
+                  }}
+                  heals={heals}
+                  onHealsChange={(newHeals) => {
+                    setHeals(newHeals);
+                    saveCurrentConfigToBackend(chains, settings, scheduleSettings, { heals: newHeals });
+                  }}
+                  mana={mana}
+                  onManaChange={(newMana) => {
+                    setMana(newMana);
+                    saveCurrentConfigToBackend(chains, settings, scheduleSettings, { mana: newMana });
+                  }}
+                  flasks={flasks}
+                  onFlasksChange={(newFlasks) => {
+                    setFlasks(newFlasks);
+                    saveCurrentConfigToBackend(chains, settings, scheduleSettings, { flasks: newFlasks });
+                  }}
+                  buffs={buffs}
+                  onBuffsChange={(newBuffs) => {
+                    setBuffs(newBuffs);
+                    saveCurrentConfigToBackend(chains, settings, scheduleSettings, { buffs: newBuffs });
+                  }}
+                  debuffs={debuffs}
+                  onDebuffsChange={(newDebuffs) => {
+                    setDebuffs(newDebuffs);
+                    saveCurrentConfigToBackend(chains, settings, scheduleSettings, { debuffs: newDebuffs });
                   }}
                   activeCasting={activeCasting}
                   isBotRunning={isBotRunning}

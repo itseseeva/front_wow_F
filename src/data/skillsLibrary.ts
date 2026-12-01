@@ -7,7 +7,7 @@ export interface ChainStep {
   independent?: boolean;
   actionType?: 'press';
   hpBelowPercent?: number | null;
-  stepType?: 'skill' | 'water' | 'paw';
+  stepType?: 'skill' | 'water' | 'paw' | 'potion';
   mpBelowPercent?: number | null;
 }
 

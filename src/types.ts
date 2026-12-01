@@ -33,6 +33,28 @@ export interface AppSettings {
   lootMinValue?: number | null;
 }
 
+export interface HealStep {
+  key: string;
+}
+
+export interface ManaStep {
+  key: string;
+  mpBelowPercent: number;
+  manaKind: 'skill' | 'potion' | 'drink';
+}
+
+export interface FlaskStep {
+  key: string;
+}
+
+export interface BuffStep {
+  key: string;
+}
+
+export interface DebuffStep {
+  key: string;
+}
+
 export interface LootRow {
   item_id: number;
   name: string | null;

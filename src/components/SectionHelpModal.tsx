@@ -50,333 +50,342 @@ interface SectionHelpData {
 
 const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
   routes: {
-    titleRu: 'Маршруты и местность',
-    titleEn: 'Routes and Terrain',
-    badgeRu: 'Сетка местности • Сбор руды и трав',
-    badgeEn: 'Terrain Mesh • Ore & Herb Gathering',
+    titleRu: 'Маршруты',
+    titleEn: 'Routes',
+    badgeRu: 'Свой круг • Автомаршрут • Сбор',
+    badgeEn: 'Custom Loop • Auto Route • Gathering',
     icon: Route,
     introRu:
-      'Бот бегает по зоне по карте проходимости, собранной из файлов самой игры: склоны, скалы, дома, вода. Без этой карты он не бежит — стоит и ждёт.',
+      'Выберите готовый маршрут, запишите свой круг или просто нажмите «Старт» — бот сам проложит путь для сбора руды и травы в текущей локации.',
     introEn:
-      'The bot navigates the zone using a traversability mesh built directly from game client files: slopes, cliffs, buildings, water. Without this map, it does not run — it stays still and waits.',
+      'Pick an existing route, record your own loop, or just press Start — the bot will build a gathering path for your current zone automatically.',
     steps: [
       {
-        titleRu: '1. Карта местности',
-        titleEn: '1. Terrain Map',
+        titleRu: '1. Первый запуск в зоне',
+        titleEn: '1. First Run in a Zone',
         descRu:
-          'Первый раз в новой зоне карта собирается 2–3 минуты — бот в это время стоит. Дальше берётся с диска за пару секунд. Крутые склоны, стены и предметы внутри зданий он обходит, глубокую воду переплывает.',
+          'При первом запуске в новой локации боту нужно 2–3 минуты на подготовку — в это время персонаж просто стоит на месте. В следующие разы в этой же зоне он стартует сразу.',
         descEn:
-          'The first time in a new zone, the map takes 2–3 minutes to build while the bot stands still. Afterwards, it loads from disk in a couple seconds. It bypasses steep cliffs, walls, and interior clutter, and swims across deep water.',
+          'On the first run in a new zone, the bot needs 2–3 minutes to prepare while your character stands still. Every next run in that zone starts right away.',
         icon: Compass,
       },
       {
         titleRu: '2. Свой маршрут',
         titleEn: '2. Custom Route',
         descRu:
-          'Нажмите «Записать», пробегите круг сами и сохраните. Бот пойдёт по нему кусками с небольшими случайностями, а в узких местах и у поворотов — точно по вашему следу.',
+          'Нажмите «Записать», пробегите удобный круг по локации и сохраните его. Бот будет фармить по вашему маршруту, двигаясь естественно и плавно.',
         descEn:
-          'Click "Record", run a loop yourself, and save it. The bot will follow it in segments with subtle natural variations, and follow your exact path through narrow bottlenecks and sharp turns.',
+          'Click "Record", run a comfortable loop through the zone, and save it. The bot will farm along your route with natural, smooth movement.',
         icon: Route,
       },
       {
         titleRu: '3. Автомаршрут',
         titleEn: '3. Auto Route',
         descRu:
-          'Если рядом нет маршрута, бот сам строит круг от места запуска через места появления трав и руды — только тех, что умеет собирать ваш персонаж. Расчёт около минуты, длина — в настройках (30–120 мин). Круг сохраняется как «Автомаршрут» и берётся в следующий раз.',
+          'Не хотите записывать круг вручную — просто запускайте бота. Он сам построит маршрут по точкам руды и травы рядом с вами и сохранит его для следующих запусков. Длину круга можно задать в Настройках.',
         descEn:
-          'If no recorded route is nearby, the bot autonomously constructs a loop from your starting spot passing through herb and ore spawn locations matching your character’s skills. Calculation takes about a minute, length is set in Settings (30–120 min). The loop is saved as "Auto Route" for future runs.',
+          'Don’t want to record a loop manually? Just start the bot. It will generate a route through nearby herb and ore spots and save it for next time. You can adjust the loop length in Settings.',
         icon: Sparkles,
       },
       {
         titleRu: '4. Сбор по пути',
-        titleEn: '4. Gathering En Route',
+        titleEn: '4. Gathering Along the Way',
         descRu:
-          'Руду и траву бот видит на миникарте и сворачивает к ней, если крюк недолгий (до ~20 с бега). Поиск трав и руды переключает сам, заранее — по тому, что впереди. Застрял — шаг назад и обход; застрял 3 раза за минуту — останавливается.',
+          'Во время пробежки бот сам сворачивает к ближайшей руде и траве, переключает поиск ресурсов и аккуратно обходит препятствия.',
         descEn:
-          'The bot spots ore and herbs on the minimap and veers off if the detour is short (up to ~20s run). It switches tracking automatically in advance based on what lies ahead. If stuck, it steps back and takes a detour; if stuck 3 times in a minute, it stops.',
+          'While running, the bot automatically detours to nearby ore and herbs, switches resource tracking on its own, and smoothly navigates around obstacles.',
         icon: Layers,
       },
     ],
-    tipRu: 'Записывайте маршрут там, где сами любите фармить: бот бежит по вашему следу и выглядит как вы.',
-    tipEn: 'Record routes where you enjoy farming yourself: the bot runs your trail and behaves just like you.',
+    tipRu: 'Запишите маршрут там, где сами любите фармить — так бот будет собирать именно ваши привычные споты.',
+    tipEn: 'Record a route where you enjoy farming yourself so the bot covers your favorite spots.',
   },
 
   rotation: {
-    titleRu: 'Бой и умения',
-    titleEn: 'Combat and Abilities',
-    badgeRu: 'Ротация • Лечение • Вода',
-    badgeEn: 'Rotation • Healing • Water',
+    titleRu: 'Боевая ротация и бинды',
+    titleEn: 'Combat Rotation & Binds',
+    badgeRu: 'Бой • Хил • Мана • Фласки • Бафы • Дебафы',
+    badgeEn: 'Combat • Heal • Mana • Flasks • Buffs • Debuffs',
     icon: Crosshair,
     introRu:
-      'Бот дерётся с теми, кто напал или попался на пути, всегда до конца боя. Нажимает умения через плату — как настоящая клавиатура.',
+      'Настройте клавиши для всех шести разделов: бой, хил, мана, фласки, бафы на себя и дебафы. Время каста и откаты бот узнаёт сам из игры (слоты 1–12 основной панели).',
     introEn:
-      'The bot fights any enemies that attack or cross its path, always to the bitter end. It presses abilities via controller hardware, identical to a real physical keyboard.',
+      'Configure keys across all six sections: combat, heal, mana, flasks, self buffs, and debuffs. The bot reads cast times and cooldowns directly from the game (action bar slots 1–12).',
     steps: [
       {
-        titleRu: '1. Цепочка умений',
-        titleEn: '1. Spell Sequence',
+        titleRu: '1. Бой и настройка бинда',
+        titleEn: '1. Combat & Bind Editor',
         descRu:
-          'Умения идут слева направо, на кулдауне — пропускаются. «Как только готово» — жмётся вне очереди. Конец каста бот видит по игре. Между кастами иногда делает шаг вперёд или назад, как человек.',
+          'Добавляйте боевые умения кнопкой «+» и перетаскивайте плитки для порядка. Клик по плитке открывает настройку: клавиша и режим «По очереди» или «По готовности».',
         descEn:
-          'Abilities fire left-to-right, skipping spells on cooldown. "ASAP" steps trigger out of turn. The bot detects cast completion directly from game memory. Between casts, it occasionally steps forward or backward like a real human player.',
+          'Add combat skills with "+" and drag tiles to reorder. Click any tile to open its editor: change the key and choose "Sequential" or "ASAP".',
         icon: Zap,
       },
       {
-        titleRu: '2. Клавиши',
-        titleEn: '2. Keybinds',
+        titleRu: '2. Хил',
+        titleEn: '2. Heal',
         descRu:
-          'Подходят цифры, «-», «=» и буквы. Нельзя: W, A, S, D, пробел, Tab и клавиши из настроек (взаимодействие, предыдущая цель, поиск) — бот ими ходит и целится. F1–F12 не подходят.',
+          'Укажите клавиши лечащих умений. Когда лечиться, бот решает сам: в бою оценивает, успеет ли добить моба, а вне боя подлечивается при заметной просадке HP.',
         descEn:
-          'Numbers, "-", "=", and letters are supported. Prohibited: W, A, S, D, Space, Tab, and control keys from Settings (Interact, Last Target, Tracking) — the bot uses them to move and aim. F1–F12 are not allowed.',
-        icon: Crosshair,
-      },
-      {
-        titleRu: '3. Условие',
-        titleEn: '3. Condition',
-        descRu:
-          'Укажите КД умения и время каста. «По очереди» жмёт скиллы слева направо, а «По готовности» — прожимает умение сразу, как только оно откатится.',
-        descEn:
-          'Set the ability cooldown and cast time. "Sequential" casts left-to-right, while "ASAP" triggers immediately whenever the skill comes off cooldown.',
-        icon: Clock,
-      },
-      {
-        titleRu: '4. Лечение («HP ниже»)',
-        titleEn: '4. Healing ("HP below")',
-        descRu:
-          'Шаг с порогом HP — это хил. В бою бот лечится, только если иначе проиграет гонку: сравнивает, кто кого убьёт быстрее. Вне боя долечивается до 80–98%.',
-        descEn:
-          'A step with an HP threshold acts as a heal. During combat, the bot only heals if it would lose the DPS race otherwise, comparing time-to-kill. Out of combat, it heals up to 80–98%.',
+          'Bind your healing spells. The bot decides when to heal on its own: in combat based on finishing the mob, and out of combat when HP drops noticeably.',
         icon: Shield,
       },
       {
-        titleRu: '5. Вода',
-        titleEn: '5. Water',
+        titleRu: '3. Мана',
+        titleEn: '3. Mana',
         descRu:
-          'Только вне боя: мана ниже порога — пьёт до 90–100% (не дольше 35 с). Если на хил не хватает маны — пьёт сразу. Напали — дерётся.',
+          'Добавьте скилы, зелья или воду, укажите порог «МП ниже, %» и вид бинда. Скил жмётся раньше зелья, если доступен, а воду бот пьёт только вне боя.',
         descEn:
-          'Out of combat only: if mana drops below the threshold, it drinks up to 90–100% (max 35s). If there isn’t enough mana to heal, it drinks immediately. If attacked, it engages in combat.',
+          'Add skills, potions, or water with an "MP below, %" threshold and bind type. Skills cast before potions when ready, and water is used out of combat.',
         icon: Sparkles,
       },
+      {
+        titleRu: '4. Фласки',
+        titleEn: '4. Flasks',
+        descRu:
+          'Добавьте клавиши зелий лечения — бот сам использует доступную фласку в опасный момент боя.',
+        descEn:
+          'Bind your healing potions so the bot automatically uses an available flask in emergencies.',
+        icon: Crosshair,
+      },
+      {
+        titleRu: '5. Бафы на себя',
+        titleEn: '5. Self Buffs',
+        descRu:
+          'Укажите клавиши защитных и усиливающих бафов — бот поддерживает их и обновляет, когда эффект заканчивается.',
+        descEn:
+          'Bind your defensive and empowering self-buffs so the bot keeps them active and refreshes them when they expire.',
+        icon: Layers,
+      },
+      {
+        titleRu: '6. Дебафы',
+        titleEn: '6. Debuffs',
+        descRu:
+          'Вешаются в начале боя слева направо по порядку и обновляются снова, как только спали с цели.',
+        descEn:
+          'Applied in order from left to right at combat start and refreshed as soon as they wear off.',
+        icon: Clock,
+      },
     ],
-    tipRu: 'Поставьте хил на «HP ниже 50%» — бот не будет тратить ману, когда моб и так умрёт первым.',
-    tipEn: 'Set heals to "HP below 50%" — the bot won’t waste mana when the mob is going to die first anyway.',
+    tipRu: 'Клик по любой плитке открывает компактную панель редактирования прямо под колонкой, а «Сбросить» очищает только выбранный раздел.',
+    tipEn: 'Click any tile to open a compact editor right below the row, and use "Reset" to clear only that section.',
   },
 
   schedule: {
     titleRu: 'Расписание',
     titleEn: 'Schedule',
-    badgeRu: 'Неделя • Сессии • Перерывы',
-    badgeEn: 'Week • Sessions • Breaks',
+    badgeRu: 'Дни недели • Окна • Перерывы',
+    badgeEn: 'Days • Windows • Breaks',
     icon: CalendarClock,
     introRu:
-      'Бот играет как человек: не каждый день одинаково, с перерывами, и никогда круглые сутки.',
+      'Настройте, в какие дни и часы бот может фармить. Он сам разобьёт день на сессии и сделает перерывы, чтобы игра выглядела естественно.',
     introEn:
-      'The bot plays like a human: varying by day of the week, taking breaks, and never running 24/7.',
+      'Choose which days and hours the bot is allowed to farm. It splits the day into sessions with natural breaks automatically.',
     steps: [
       {
-        titleRu: '1. Неделя',
-        titleEn: '1. Week',
+        titleRu: '1. Дни недели',
+        titleEn: '1. Days of the Week',
         descRu:
-          'Каждый день недели можно настроить отдельно: сколько часов фармить и в какое время. Дни можно выключать совсем (например, выходные). Нажмите «Скопировать день», чтобы быстро размножить настройку на всю неделю.',
+          'Выберите нужный день и задайте для него удобные часы. Выходные можно полностью выключить, а готовый день — быстро скопировать на остальные кнопкой «Скопировать день».',
         descEn:
-          'Each day of the week is configured individually: active hours and start times. Days can be turned off completely (e.g. weekends). Click "Copy day" to quickly duplicate your configuration across the entire week.',
+          'Pick a day and set its active hours. Turn off days you want to skip, or use "Copy day" to apply one day’s setup to the rest of the week.',
         icon: CalendarClock,
       },
       {
-        titleRu: '2. Стили',
-        titleEn: '2. Styles',
+        titleRu: '2. Стиль игры',
+        titleEn: '2. Play Style',
         descRu:
-          'Четыре профиля на выбор: Осторожный (короткие сессии, длинные паузы), Обычный (рекомендуется), Интенсивный (больше фарма, меньше пауз) и Свой (ваши секунды и минуты).',
+          'Выберите готовый режим: «Осторожный» — короче сессии и длиннее паузы, «Обычный» — сбалансированный вариант, «Интенсивный» — больше фарма, или «Свой» для ручной настройки.',
         descEn:
-          'Choose from four behavior profiles: Cautious (short sessions, long breaks), Normal (recommended), Intensive (more farming, fewer pauses), and Custom (fine-tuned timings).',
+          'Pick a preset: "Cautious" for shorter sessions and longer breaks, "Normal" for a balanced pace, "Intensive" for more farming, or "Custom" to tune it yourself.',
         icon: Sparkles,
       },
       {
-        titleRu: '3. Когда и сколько играть',
-        titleEn: '3. Playtime & Schedule',
+        titleRu: '3. Часы фарма',
+        titleEn: '3. Active Hours',
         descRu:
-          'Задайте временные окна, в которые бот может запускаться, и добавьте до 4 интервалов на день. Бот сам слегка сдвигает старт и конец каждого окна, чтобы расписание выглядело естественно.',
+          'Задайте до 4 временных окон в день — в том числе с переходом через полночь. Бот сам слегка сдвигает время старта и завершения, чтобы каждый день не выглядел под копирку.',
         descEn:
-          'Set active playtime windows for the day and add up to 4 intervals. The bot slightly varies start and end times so your schedule looks natural.',
+          'Add up to 4 time windows per day — including overnight hours. The bot slightly varies start and end times so every day feels natural.',
         icon: Clock,
       },
       {
-        titleRu: '4. Перерывы',
-        titleEn: '4. Breaks',
+        titleRu: '4. Перерывы и отдых',
+        titleEn: '4. Breaks & Rest',
         descRu:
-          'Внутри игрового времени бот делает короткие перерывы на несколько минут (отойти от компьютера) и длинные раз в 2–3 сессии (поесть, отдохнуть). Можно включить случайные выходные раз в 10 дней.',
+          'Между сессиями бот делает короткие и длинные перерывы и выходит в меню персонажей. В Настройках также можно включить шанс случайного выходного дня.',
         descEn:
-          'During play sessions, the bot takes short pauses for a few minutes (stepping away from the keyboard) and long breaks every 2–3 sessions (meals, rest). You can also enable random days off every 10 days.',
+          'Between sessions, the bot takes short and long breaks and logs out to the character screen. You can also enable a random day-off chance in Settings.',
         icon: Clock,
       },
       {
-        titleRu: '5. Мягкий конец',
-        titleEn: '5. Soft Exit',
+        titleRu: '5. Спокойное завершение',
+        titleEn: '5. Clean Finish',
         descRu:
-          'Когда время сессии вышло, бот не выдёргивает провод: он добивает моба, собирает руду или траву, добегает до безопасного места и только потом выходит.',
+          'Когда время сессии подходит к концу, бот не бросает дело на полпути: спокойно заканчивает бой, дособирает ближайший ресурс и только потом уходит на перерыв.',
         descEn:
-          'When session time expires, the bot never pulls the plug: it finishes off the current mob, gathers nearby nodes, runs to a safe location, and only then logs out.',
+          'When a session wraps up, the bot never quits mid-action: it finishes the current fight, grabs the nearby node, and then takes its break.',
         icon: Shield,
       },
     ],
-    tipRu: 'Не ставьте все дни одинаково — одинаковые дни и выдают бота.',
-    tipEn: 'Avoid configuring every day identically — uniform schedules are the easiest way to give away a bot.',
+    tipRu: 'Делайте расписание немного разным по дням недели — так график выглядит как у живого игрока.',
+    tipEn: 'Vary your hours slightly across the week so your schedule looks like a real player’s routine.',
   },
 
   loot: {
-    titleRu: 'Лут',
-    titleEn: 'Loot',
-    badgeRu: 'Память дропа • Место в сумке',
-    badgeEn: 'Drop Memory • Bag Space',
+    titleRu: 'Фильтр лута',
+    titleEn: 'Loot Filter',
+    badgeRu: 'Ценная добыча • Минимум цены • Память дропа',
+    badgeEn: 'Valuable Drops • Price Floor • Drop Memory',
     icon: Coins,
     introRu:
-      'Торговца нет — сумка не пустеет, каждая ячейка на счету. Бот оставляет на трупе то, что не стоит места.',
+      'Настройте, какие предметы бот будет забирать с мобов, чтобы сумки не забивались дешёвым хламом и всегда оставалось место для ценной добычи.',
     introEn:
-      'No vendor means bags never empty—every slot counts. The bot leaves behind anything not worth the bag space.',
+      'Control what items the bot picks up from mobs so your bags stay free of cheap clutter and always have room for valuable loot.',
     steps: [
       {
-        titleRu: '1. Цена ячейки',
-        titleEn: '1. Slot Value',
+        titleRu: '1. Умный подбор',
+        titleEn: '1. Smart Filtering',
         descRu:
-          'Бот прикидывает, чем заполнится сумка за ближайшие часы: сначала травы и руда, потом лучшее с мобов. Что не влезает — остаётся на трупе.',
+          'Включите автофильтр, чтобы бот сам отдавал приоритет руде, травам и самым дорогим предметам с мобов, а мелочь оставлял на месте.',
         descEn:
-          'The bot estimates what will fill your bags over the next hours: herbs and ore first, then the best mob drops. Anything that will not fit stays on the corpse.',
+          'Turn on auto-filtering so the bot prioritizes ore, herbs, and the highest-value mob drops while leaving cheap clutter behind.',
         icon: Sparkles,
       },
       {
-        titleRu: '2. Не брать дешевле',
-        titleEn: '2. Never Loot Below',
+        titleRu: '2. Минимальная цена',
+        titleEn: '2. Minimum Price',
         descRu:
-          'Ваша граница: дешевле неё бот не возьмёт никогда, даже если место есть.',
+          'Задайте минимальную стоимость предмета: всё, что дешевле этой суммы, бот не будет подбирать, даже если в сумках много свободного места.',
         descEn:
-          'Your hard minimum floor: the bot will never pick up items cheaper than this, even with free bag space.',
+          'Set a minimum item value: anything worth less than this amount will always be skipped, even when your bags have plenty of space.',
         icon: Coins,
       },
       {
-        titleRu: '3. Пока опыта мало',
-        titleEn: '3. Early Learning',
+        titleRu: '3. Адаптация к зоне',
+        titleEn: '3. Adapts to Your Spot',
         descRu:
-          'Первые 20 убийств вида моба бот судит по ценам того, что вы собираете.',
+          'Если вы перешли в новую локацию, фильтру не нужна ручная настройка — просто пофармите немного, и он сам подстроится под цены добычи в этом месте.',
         descEn:
-          'For the first 20 kills of a mob type, the bot estimates thresholds from the value of what you gather.',
+          'When you move to a new zone, no manual tuning is needed — farm for a little while and the filter adjusts to the loot values of that spot.',
         icon: Zap,
       },
       {
         titleRu: '4. Память дропа',
         titleEn: '4. Drop Memory',
         descRu:
-          'Бот запоминает каждого убитого моба и что с него упало. Память копится от сессии к сессии — это настоящий дроп Forever в ваших местах фарма.',
+          'Здесь собирается список всех предметов, которые выпадали с мобов в ваших локациях, вместе с их ценами — удобно проверять, что реально приносит золото.',
         descEn:
-          'The bot records every mob killed and what dropped from it. Memory accumulates across sessions—real Forever drop rates in your farming spots.',
+          'Shows every item dropped by mobs in your farming spots along with its price — handy for seeing what actually makes gold.',
         icon: Shield,
       },
     ],
-    tipRu: 'Загляните в «Память дропа» после пары часов в одной зоне — там видно, что реально падает и почём.',
-    tipEn: 'Check «Drop memory» after a couple hours in one zone to see what actually drops and its auction value.',
+    tipRu: 'Если хотите собирать только самое дорогое, укажите свой минимальный порог цены — бот сразу перестанет брать дешёвый лут.',
+    tipEn: 'If you only want high-value drops, set your own minimum price floor so cheap items are skipped immediately.',
   },
 
   summary: {
     titleRu: 'Итоги и заработок',
     titleEn: 'Summary & Earnings',
-    badgeRu: 'Добыча • Цены аукциона • История',
-    badgeEn: 'Loot • Auction Prices • History',
+    badgeRu: 'Доход • История по дням • Карта',
+    badgeEn: 'Earnings • Daily History • Map',
     icon: BarChart3,
     introRu:
-      'Всё, что персонаж получил за сессию — и со сбора, и с мобов — бот считает по ценам аукциона вашего сервера.',
+      'Здесь собрана вся статистика фарма: текущий прогресс, заработок за день по ценам аукциона, история прошлых запусков и карта добычи.',
     introEn:
-      'All earnings gathered during the session — both from gathering and mob drops — are valued according to your server auction house prices.',
+      'All your farming stats in one place: live session progress, daily earnings based on auction prices, past history, and your gathering map.',
     steps: [
       {
-        titleRu: '1. Сессия сейчас',
+        titleRu: '1. Текущая сессия',
         titleEn: '1. Current Session',
         descRu:
-          'В карточках в реальном времени: сколько бот работает, сколько золота заработал, темп «в час» и сколько осталось до ближайшего перерыва.',
+          'Верхние карточки показывают время работы, заработанную сумму и средний доход в час, а полоса расписания ниже — когда запланированы следующие перерывы.',
         descEn:
-          'Real-time telemetry cards: bot uptime, total gold earned, "per hour" rate, and countdown to the next scheduled break.',
+          'The top cards track uptime, total earnings, and gold per hour, while the schedule bar below shows upcoming sessions and breaks.',
         icon: Clock,
       },
       {
-        titleRu: '2. Цены',
-        titleEn: '2. Prices',
+        titleRu: '2. Оценка добычи',
+        titleEn: '2. Loot Valuation',
         descRu:
-          'Цены на руду, траву и предметы бот берёт с аукциона вашего сервера (настраивается в Настройках). Если сервер не найден — считает по базовой цене торговца.',
+          'Стоимость руды, трав и предметов рассчитывается по актуальным ценам аукциона вашего сервера. Если аукцион не выбран, используется обычная цена продажи торговцу.',
         descEn:
-          'Ore, herb, and drop prices are pulled from your server auction data (configured in Settings). If realm data is unavailable, vendor prices are used.',
+          'Ore, herbs, and drops are valued using current auction prices for your server. If no auction house is selected, standard vendor prices are used.',
         icon: Coins,
       },
       {
-        titleRu: '3. История',
-        titleEn: '3. History',
+        titleRu: '3. История по дням',
+        titleEn: '3. Daily History',
         descRu:
-          'Календарь слева помнит все прошлые сессии по дням: сколько нафармлено, сколько чистого золота вышло, сколько времени бот был активен.',
+          'В календаре слева можно открыть любой прошлый день и посмотреть, сколько времени шёл фарм, что было собрано и сколько золота это принесло.',
         descEn:
-          'The sidebar calendar preserves past sessions by date: total farmed value, net gold earned, and total bot uptime.',
+          'Use the calendar on the left to open any past day and review farm time, collected items, and total gold earned.',
         icon: CalendarClock,
       },
       {
-        titleRu: '4. Карта прохода',
-        titleEn: '4. Farm Map',
+        titleRu: '4. Карта добычи',
+        titleEn: '4. Gathering Map',
         descRu:
-          'На карте маршрута видно, где бот подбирал траву и руду, а где дрался с мобами — можно оценить, какая часть круга приносит больше всего.',
+          'На карте показано, где именно на маршруте собиралась руда и трава, а где были бои — так легко понять, какие участки круга самые прибыльные.',
         descEn:
-          'The route map visually highlights where herbs/ores were gathered and where combat took place — helping identify the most lucrative sections of the loop.',
+          'The map shows where ore and herbs were gathered and where fights happened, making it easy to spot the most profitable parts of your loop.',
         icon: Compass,
       },
     ],
-    tipRu: 'Пишет «нет цен» — проверьте в Настройках, что найдены ключи и выбран аукцион (или «Авто»).',
-    tipEn: 'If it displays "no prices", check Settings to ensure auction keys are detected and realm auction is selected (or set to "Auto").',
+    tipRu: 'Если рядом с предметами написано «нет цен», откройте Настройки → Аукцион и проверьте выбор сервера.',
+    tipEn: 'If items show "no prices", open Settings → Auction and check your selected server.',
   },
 
   settings: {
     titleRu: 'Настройки и клавиши',
     titleEn: 'Settings & Keybinds',
-    badgeRu: 'Клавиши игры • Пауза • Аукцион',
-    badgeEn: 'Game Keys • Pause • Auction',
+    badgeRu: 'Клавиши • Расписание • Автомаршрут • Аукцион',
+    badgeEn: 'Keybinds • Schedule • Auto Route • Auction',
     icon: SlidersHorizontal,
     introRu:
-      'Клавиши здесь должны совпадать с клавишами в настройках самой игры — бот нажимает их как вы.',
+      'Настройте горячие клавиши, расписание, длину автомаршрута и ваш сервер аукциона. Всё сохраняется автоматически.',
     introEn:
-      'Keybinds configured here must match the key bindings in your World of Warcraft client settings — the bot presses them like a real player.',
+      'Configure hotkeys, schedule options, auto-route length, and your auction server. Everything saves automatically.',
     steps: [
       {
         titleRu: '1. Расписание фарма',
         titleEn: '1. Farm Schedule',
         descRu:
-          'Включает автоматические сессии по вашему графику, перерывы и шанс случайного выходного. Подробное расписание по дням настраивается во вкладке «Расписание».',
+          'Здесь можно включить или выключить работу по расписанию и задать шанс случайного выходного. Само расписание по дням и часам настраивается в разделе «Расписание».',
         descEn:
-          'Enables automatic farming sessions by schedule, realistic breaks, and random days off. Fine-tune daily hours and windows in the Schedule tab.',
+          'Turn scheduled farming on or off and set a random day-off chance. Daily hours and windows are configured in the Schedule tab.',
         icon: Clock,
       },
       {
         titleRu: '2. Автомаршрут и аукцион',
         titleEn: '2. Auto Route & Auction',
         descRu:
-          'Длина автомаршрута задаёт размер сгенерированного круга (30–120 минут). В блоке аукциона выберите сервер или оставьте «Авто», чтобы бот знал цены вашей фракции.',
+          'Выберите желаемую длительность автомаршрута (30–120 мин) и укажите свой сервер в блоке «Аукцион» — или оставьте «Авто», чтобы цены подтягивались сами.',
         descEn:
-          'The route slider configures loop generation length (30–120 minutes). In the auction section, select your server or leave on "Auto" so the bot tracks your faction prices.',
+          'Choose your preferred auto-route length (30–120 min) and pick your realm under Auction — or leave it on "Auto" to track prices automatically.',
         icon: Coins,
       },
       {
         titleRu: '3. Клавиши игры',
         titleEn: '3. Game Keys',
         descRu:
-          '«Взаимодействие с целью» и «Предыдущая цель» настройте в игре на те же клавиши, что указаны тут. Иначе бот не сможет лутать и целиться в моба за спиной.',
+          'Назначьте в настройках игры те же клавиши для «Взаимодействия с целью» и «Предыдущей цели», что указаны здесь. Для «Сброса цели» и поиска ресурсов просто выберите удобные свободные клавиши.',
         descEn:
-          'Configure "Interact With Target" and "Previous Target" in-game to match the keys specified here. Otherwise the bot cannot loot or acquire targets behind it.',
+          'Bind "Interact With Target" and "Previous Target" in your game settings to match the keys shown here. For "Clear Target" and resource tracking, simply pick convenient free keys.',
         icon: Sparkles,
       },
       {
-        titleRu: '4. Пауза и поиск ресурсов',
-        titleEn: '4. Pause & Tracking',
+        titleRu: '4. Управление ботом',
+        titleEn: '4. Bot Controls',
         descRu:
-          'Клавиша «Пауза» мгновенно отпускает управление, а F9 и F10 аддон привязывает к поиску трав и минералов автоматически.',
+          '«Старт / Стоп» запускает и останавливает бота, а «Пауза» временно отдаёт управление вам — нажали ещё раз, и бот продолжает с того же места.',
         descEn:
-          'The emergency "Pause" key instantly releases control, while F9 and F10 are automatically bound to herb and mineral tracking by the addon.',
+          '"Start / Stop" starts or stops the bot, while "Pause" hands control back to you temporarily — press it again to continue right where you left off.',
         icon: Layers,
       },
     ],
-    tipRu: 'Поменяли клавиши — сделайте /reload в игре, иначе аддон помнит старые.',
-    tipEn: 'Whenever you change keybindings, run /reload in game chat, otherwise the addon continues using previous bindings.',
+    tipRu: 'После смены клавиш в этом разделе введите /reload в чате игры, чтобы новые настройки сразу вступили в силу.',
+    tipEn: 'After changing keybinds here, type /reload in game chat so the new settings take effect right away.',
   },
 };
 

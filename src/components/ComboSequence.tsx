@@ -1,12 +1,35 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ComboChain, ChainStep } from '../data/skillsLibrary';
-import { Plus, Clock, RotateCcw, X, Check, Zap, Heart, Droplet, PawPrint, ArrowLeft, ArrowRight } from 'lucide-react';
+import { HealStep, ManaStep, FlaskStep, BuffStep, DebuffStep } from '../types';
+import {
+  Plus,
+  RotateCcw,
+  X,
+  Zap,
+  Heart,
+  Droplet,
+  FlaskRound,
+  Sword,
+  Shield,
+  Skull,
+  Info,
+} from 'lucide-react';
 import { Language, Theme } from '../utils/i18n';
 import { soundFx } from '../utils/audio';
 
 interface Props {
   chains: ComboChain[];
   onChainsChange: (chains: ComboChain[]) => void;
+  heals: HealStep[];
+  onHealsChange: (heals: HealStep[]) => void;
+  mana: ManaStep[];
+  onManaChange: (mana: ManaStep[]) => void;
+  flasks: FlaskStep[];
+  onFlasksChange: (flasks: FlaskStep[]) => void;
+  buffs: BuffStep[];
+  onBuffsChange: (buffs: BuffStep[]) => void;
+  debuffs: DebuffStep[];
+  onDebuffsChange: (debuffs: DebuffStep[]) => void;
   activeCasting?: { chainId: string; stepId: string } | null;
   isBotRunning?: boolean;
   onToast?: (message: string) => void;
@@ -15,7 +38,16 @@ interface Props {
   theme?: Theme;
 }
 
-const MAX_CAST_SECONDS = 999;
+type SectionId = 'combat' | 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs';
+
+type SelectedTarget =
+  | { section: 'combat'; stepId: string }
+  | { section: 'heals'; index: number }
+  | { section: 'mana'; index: number }
+  | { section: 'flasks'; index: number }
+  | { section: 'buffs'; index: number }
+  | { section: 'debuffs'; index: number }
+  | null;
 
 // Extract clean physical game key name from KeyboardEvent
 const getPhysicalKeyFromEvent = (e: React.KeyboardEvent): string | null => {
@@ -58,15 +90,121 @@ const getPhysicalKeyFromEvent = (e: React.KeyboardEvent): string | null => {
   return keyStr.slice(0, 5);
 };
 
+interface InlineKeyControlProps {
+  value: string;
+  onChange: (key: string) => void;
+  isCapturing: boolean;
+  setIsCapturing: (v: boolean) => void;
+  isRu: boolean;
+  dataTour?: string;
+}
+
+const InlineKeyControl: React.FC<InlineKeyControlProps> = ({
+  value,
+  onChange,
+  isCapturing,
+  setIsCapturing,
+  isRu,
+  dataTour,
+}) => (
+  <div data-tour={dataTour} className="inline-flex items-center gap-1.5">
+    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+      {isRu ? 'Клавиша:' : 'Key:'}
+    </span>
+    <button
+      type="button"
+      tabIndex={0}
+      onClick={() => setIsCapturing(true)}
+      onBlur={() => setIsCapturing(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setIsCapturing(false);
+          e.currentTarget.blur();
+          return;
+        }
+        const captured = getPhysicalKeyFromEvent(e);
+        if (captured !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          onChange(captured.toUpperCase());
+          setIsCapturing(false);
+          e.currentTarget.blur();
+        }
+      }}
+      className={`h-7 px-2 rounded-md font-mono font-bold text-xs uppercase inline-flex items-center justify-center border transition-all cursor-pointer outline-none select-none ${
+        isCapturing
+          ? 'border-zinc-950 dark:border-white text-zinc-950 dark:text-white animate-pulse bg-black/10 dark:bg-white/15'
+          : value
+          ? 'border-black/20 dark:border-white/20 text-zinc-950 dark:text-white hover:border-black/45 dark:hover:border-white/45 bg-transparent'
+          : 'border-dashed border-black/20 dark:border-white/20 text-zinc-400 hover:border-black/45 dark:hover:border-white/45 bg-transparent'
+      }`}
+      title={isRu ? 'Кликните и нажмите клавишу (Esc — отмена)' : 'Click and press key (Esc to cancel)'}
+    >
+      {isCapturing ? (isRu ? 'ЖМИ...' : 'PRESS...') : value || '—'}
+    </button>
+    {value && (
+      <button
+        type="button"
+        onClick={() => onChange('')}
+        className="w-6 h-6 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white text-[11px] inline-flex items-center justify-center transition-colors cursor-pointer"
+        title={isRu ? 'Очистить клавишу' : 'Clear key'}
+      >
+        ✕
+      </button>
+    )}
+  </div>
+);
+
+interface InlinePercentInputProps {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (raw: string) => void;
+  onBlur: () => void;
+}
+
+const InlinePercentInput: React.FC<InlinePercentInputProps> = ({
+  label,
+  value,
+  placeholder,
+  onChange,
+  onBlur,
+}) => (
+  <div className="inline-flex items-center gap-1.5">
+    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">{label}</span>
+    <div className="inline-flex items-center gap-0.5 h-7 px-2 rounded-md border border-black/15 dark:border-white/15 focus-within:border-zinc-950 dark:focus-within:border-white bg-transparent">
+      <input
+        type="text"
+        inputMode="numeric"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+        onBlur={onBlur}
+        className="w-8 bg-transparent text-center font-mono tabular-nums font-bold text-xs text-zinc-950 dark:text-white outline-none"
+      />
+      <span className="text-[10px] font-mono text-zinc-500">%</span>
+    </div>
+  </div>
+);
+
 export const ComboSequence: React.FC<Props> = ({
   chains,
   onChainsChange,
+  heals = [],
+  onHealsChange,
+  mana = [],
+  onManaChange,
+  flasks = [],
+  onFlasksChange,
+  buffs = [],
+  onBuffsChange,
+  debuffs = [],
+  onDebuffsChange,
   activeCasting = null,
   language = 'ru',
 }) => {
   const isRu = language === 'ru';
 
-  // Primary active chain
   const currentChain = chains[0] || {
     id: 'chain_1',
     name: 'Боевая ротация',
@@ -76,1066 +214,1448 @@ export const ComboSequence: React.FC<Props> = ({
     steps: [],
   };
 
-  const regularSteps = currentChain.steps.filter((s) => s.stepType !== 'water' && s.stepType !== 'paw');
-  const waterStep = currentChain.steps.find((s) => s.stepType === 'water') || null;
-  const pawStep = currentChain.steps.find((s) => s.stepType === 'paw') || null;
+  const combatSteps = currentChain.steps.filter(
+    (s) => s.stepType !== 'water' && s.stepType !== 'potion' && s.stepType !== 'paw'
+  );
 
-  // Active step being configured in bottom docked editor (Open by default on slot 1)
-  const [editingStep, setEditingStep] = useState<{ chainId: string; stepId: string } | null>(() => {
-    const firstStep = regularSteps[0] || currentChain.steps[0];
-    if (currentChain && firstStep) {
-      return { chainId: currentChain.id, stepId: firstStep.id };
-    }
-    return null;
+  // Unified single selection across all 6 horizontal sections
+  const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(() => {
+    const firstStep = combatSteps[0];
+    return firstStep ? { section: 'combat', stepId: firstStep.id } : null;
   });
 
-  // Active key listening on '+' morph button
-  const [isAddingNewStep, setIsAddingNewStep] = useState<'regular' | 'water' | 'paw' | null>(null);
+  // Active '+' capture section
+  const [addingSection, setAddingSection] = useState<SectionId | null>(null);
   const addingBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Active key listening in bottom editor panel
-  const [isPanelKeyCapturing, setIsPanelKeyCapturing] = useState<boolean>(false);
+  // Key capture inside active inline editor bar
+  const [isEditorKeyCapturing, setIsEditorKeyCapturing] = useState<boolean>(false);
 
-  // Drag and drop reordering state
-  const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  const currentStepIdRef = useRef<string | null>(null);
+  // Scoped drag-and-drop per section
+  const [dragState, setDragState] = useState<{ section: SectionId; fromIdx: number } | null>(null);
+  const [dragOver, setDragOver] = useState<{ section: SectionId; idx: number } | null>(null);
 
-  // Draft step state for bottom panel editing
-  const [draftStep, setDraftStep] = useState<{
-    key: string;
-    castTimeSeconds: number;
-    repeatCount: number;
-    independent: boolean;
-    skillCooldownSeconds: number;
-    hpBelowPercent: number | null;
-    mpBelowPercent: number | null;
-    stepType?: 'skill' | 'water' | 'paw';
-  }>({
-    key: '',
-    castTimeSeconds: 1.5,
-    repeatCount: 1,
-    independent: false,
-    skillCooldownSeconds: 0,
-    hpBelowPercent: null,
-    mpBelowPercent: null,
-    stepType: 'skill',
-  });
+  // Buffered numeric string for smooth editing
+  const [manaMpStr, setManaMpStr] = useState<string>('40');
 
-  const [castInputStr, setCastInputStr] = useState<string>('1.5');
-  const [cdInputStr, setCdInputStr] = useState<string>('0');
-  const [hpInputStr, setHpInputStr] = useState<string>('');
-  const [mpInputStr, setMpInputStr] = useState<string>('');
+  // Non-destructive preview editor state when InteractiveTourGuide highlights an editor of an empty section
+  const [tourPreviewSection, setTourPreviewSection] = useState<'combat' | 'mana' | null>(null);
 
-  // Keep a step selected by default whenever steps exist, unless adding a new step
+  const lastSelectionKeyRef = useRef<string | null>(null);
+  const combatStepsRef = useRef(combatSteps);
+  combatStepsRef.current = combatSteps;
+  const manaRef = useRef(mana);
+  manaRef.current = mana;
+
+  // Auto-open the matching inline editor when the Interactive Tour jumps to a bind-editing step
   useEffect(() => {
-    if (!editingStep && !isAddingNewStep && currentChain.steps.length > 0) {
-      const firstRegular =
-        currentChain.steps.find((s) => s.stepType !== 'water' && s.stepType !== 'paw') ||
-        currentChain.steps[0];
-      setEditingStep({ chainId: currentChain.id, stepId: firstRegular.id });
-    }
-  }, [currentChain.steps, editingStep, currentChain.id, isAddingNewStep]);
+    const handleRotationTourStep = (e: Event) => {
+      const selector = (e as CustomEvent<{ selector: string | null }>).detail?.selector ?? null;
+      if (selector === '[data-tour="rotation-combat-editor"]') {
+        const first = combatStepsRef.current[0];
+        if (first) {
+          setTourPreviewSection(null);
+          setSelectedTarget({ section: 'combat', stepId: first.id });
+        } else {
+          setSelectedTarget(null);
+          setTourPreviewSection('combat');
+        }
+      } else if (selector === '[data-tour="rotation-mana-editor"]') {
+        if (manaRef.current.length > 0) {
+          setTourPreviewSection(null);
+          setSelectedTarget({ section: 'mana', index: 0 });
+        } else {
+          setSelectedTarget(null);
+          setTourPreviewSection('mana');
+        }
+      } else if (selector) {
+        // When highlighting a whole section, collapse editors for a clean spotlight
+        setTourPreviewSection(null);
+        setSelectedTarget(null);
+      } else {
+        setTourPreviewSection(null);
+      }
+    };
 
-  // Auto-focus morphing '+' button when user clicks add step
+    window.addEventListener('wowbot:rotation-tour-step', handleRotationTourStep);
+    return () => window.removeEventListener('wowbot:rotation-tour-step', handleRotationTourStep);
+  }, []);
+
   useEffect(() => {
-    if (isAddingNewStep && addingBtnRef.current) {
+    if (addingSection && addingBtnRef.current) {
       addingBtnRef.current.focus();
     }
-  }, [isAddingNewStep]);
+  }, [addingSection]);
 
-  // Sync draft step when editingStep changes
+  // Keep selection valid if lists shrink
   useEffect(() => {
-    if (!editingStep) {
-      currentStepIdRef.current = null;
+    if (!selectedTarget) return;
+    if (selectedTarget.section === 'combat') {
+      if (!combatSteps.some((s) => s.id === selectedTarget.stepId)) {
+        setSelectedTarget(null);
+      }
+    } else if (selectedTarget.section === 'heals' && selectedTarget.index >= heals.length) {
+      setSelectedTarget(heals.length > 0 ? { section: 'heals', index: heals.length - 1 } : null);
+    } else if (selectedTarget.section === 'mana' && selectedTarget.index >= mana.length) {
+      setSelectedTarget(mana.length > 0 ? { section: 'mana', index: mana.length - 1 } : null);
+    } else if (selectedTarget.section === 'flasks' && selectedTarget.index >= flasks.length) {
+      setSelectedTarget(flasks.length > 0 ? { section: 'flasks', index: flasks.length - 1 } : null);
+    } else if (selectedTarget.section === 'buffs' && selectedTarget.index >= buffs.length) {
+      setSelectedTarget(buffs.length > 0 ? { section: 'buffs', index: buffs.length - 1 } : null);
+    } else if (selectedTarget.section === 'debuffs' && selectedTarget.index >= debuffs.length) {
+      setSelectedTarget(debuffs.length > 0 ? { section: 'debuffs', index: debuffs.length - 1 } : null);
+    }
+  }, [
+    selectedTarget,
+    combatSteps.length,
+    heals.length,
+    mana.length,
+    flasks.length,
+    buffs.length,
+    debuffs.length,
+  ]);
+
+  // Sync string buffers when selection changes
+  useEffect(() => {
+    if (!selectedTarget) {
+      lastSelectionKeyRef.current = null;
+      setIsEditorKeyCapturing(false);
       return;
     }
-    const chain = chains.find((c) => c.id === editingStep.chainId);
-    const step = chain?.steps.find((s) => s.id === editingStep.stepId);
-    if (step) {
-      if (currentStepIdRef.current !== step.id) {
-        currentStepIdRef.current = step.id;
-        setCastInputStr(String(step.castTimeSeconds ?? 1.5));
-        setCdInputStr(String(step.skillCooldownSeconds ?? 0));
-        setHpInputStr(step.hpBelowPercent != null ? String(step.hpBelowPercent) : '');
-        setMpInputStr(step.mpBelowPercent != null ? String(step.mpBelowPercent) : '');
-        setIsPanelKeyCapturing(false);
-      }
-      setDraftStep({
-        key: step.key || '',
-        castTimeSeconds: step.castTimeSeconds ?? 1.5,
-        repeatCount: step.repeatCount ?? 1,
-        independent: Boolean(step.independent),
-        skillCooldownSeconds: step.skillCooldownSeconds ?? 0,
-        hpBelowPercent: step.hpBelowPercent ?? null,
-        mpBelowPercent: step.mpBelowPercent ?? null,
-        stepType: step.stepType || 'skill',
-      });
-    }
-  }, [editingStep, chains]);
 
-  // Reorder steps forward or backward (Drag & Drop or buttons)
-  const handleReorderSteps = (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
-    if (fromIndex >= currentChain.steps.length || toIndex >= currentChain.steps.length) return;
+    const selKey =
+      selectedTarget.section === 'combat'
+        ? `combat:${selectedTarget.stepId}`
+        : `${selectedTarget.section}:${selectedTarget.index}`;
+
+    if (lastSelectionKeyRef.current === selKey) return;
+    lastSelectionKeyRef.current = selKey;
+    setIsEditorKeyCapturing(false);
+
+    if (selectedTarget.section === 'mana') {
+      const item = mana[selectedTarget.index];
+      if (item) setManaMpStr(String(item.mpBelowPercent ?? 40));
+    }
+  }, [selectedTarget, mana]);
+
+  // ---------- Generic selection sync for array sections ----------
+  const syncSelectionAfterReorder = (
+    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs',
+    fromIdx: number,
+    toIdx: number
+  ) => {
+    if (selectedTarget?.section !== sec) return;
+    let nextIndex = selectedTarget.index;
+    if (selectedTarget.index === fromIdx) {
+      nextIndex = toIdx;
+    } else if (fromIdx < selectedTarget.index && toIdx >= selectedTarget.index) {
+      nextIndex = selectedTarget.index - 1;
+    } else if (fromIdx > selectedTarget.index && toIdx <= selectedTarget.index) {
+      nextIndex = selectedTarget.index + 1;
+    }
+    lastSelectionKeyRef.current = `${sec}:${nextIndex}`;
+    setSelectedTarget({ section: sec, index: nextIndex });
+  };
+
+  const syncSelectionAfterDelete = (
+    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs',
+    delIdx: number
+  ) => {
+    if (selectedTarget?.section !== sec) return;
+    if (selectedTarget.index === delIdx) {
+      setSelectedTarget(null);
+    } else if (selectedTarget.index > delIdx) {
+      const nextIndex = selectedTarget.index - 1;
+      lastSelectionKeyRef.current = `${sec}:${nextIndex}`;
+      setSelectedTarget({ section: sec, index: nextIndex });
+    }
+  };
+
+  // ---------- 1. COMBAT handlers ----------
+  const handleReorderCombatSteps = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    if (fromIdx >= combatSteps.length || toIdx >= combatSteps.length) return;
     soundFx.playClick();
-    const updated = chains.map((c) => {
-      if (c.id !== currentChain.id) return c;
-      const newSteps = [...c.steps];
-      const [moved] = newSteps.splice(fromIndex, 1);
-      newSteps.splice(toIndex, 0, moved);
-      return { ...c, steps: newSteps };
-    });
-    onChainsChange(updated);
+    const nextSteps = [...combatSteps];
+    const [moved] = nextSteps.splice(fromIdx, 1);
+    nextSteps.splice(toIdx, 0, moved);
+    onChainsChange(
+      chains.map((c) => (c.id === currentChain.id ? { ...c, steps: nextSteps } : c))
+    );
   };
 
-  // Immediate auto-save of any changed property to chains
-  const handleUpdateCurrentStep = (patch: Partial<ChainStep>) => {
-    if (!editingStep) return;
-    setDraftStep((prev) => ({ ...prev, ...patch }));
-
-    const updated = chains.map((c) => {
-      if (c.id !== editingStep.chainId) return c;
-      return {
-        ...c,
-        steps: c.steps.map((s) => {
-          if (s.id !== editingStep.stepId) return s;
-          return {
-            ...s,
-            ...patch,
-            key: patch.key !== undefined ? patch.key.toUpperCase() : s.key,
-            actionType: 'press' as const,
-          };
-        }),
-      };
-    });
-    onChainsChange(updated);
-  };
-
-  // Create a new step with captured key and open docked editor panel
-  const handleCreateStepWithKey = (chainId: string, key: string, stepType: 'skill' | 'water' | 'paw' = 'skill') => {
-    const upKey = key.toUpperCase();
-    if (upKey) {
-      const clash = currentChain.steps.some(
-        (s) => (s.stepType || 'skill') !== stepType && s.key.toUpperCase() === upKey
-      );
-      if (clash) {
-        setIsAddingNewStep(null);
-        return;
-      }
-    }
-    soundFx.playClick();
-    const nextIdx = currentChain.steps.length + 1;
-    const newStepId = `step_${Date.now()}_${stepType}_${nextIdx}`;
-    const newStep: ChainStep = {
-      id: newStepId,
-      key: upKey,
-      castTimeSeconds: stepType === 'skill' ? 1.5 : 0,
-      skillCooldownSeconds: 0,
-      repeatCount: 1,
-      independent: stepType !== 'skill',
-      actionType: 'press',
-      stepType,
-      ...(stepType === 'water' ? { mpBelowPercent: 40 } : {}),
-    };
-    const updated = chains.map((c) => {
-      if (c.id === chainId) {
-        return { ...c, steps: [...c.steps, newStep] };
-      }
-      return c;
-    });
-    onChainsChange(updated);
-    setIsAddingNewStep(null);
-    setEditingStep({ chainId, stepId: newStepId });
-  };
-
-  // Delete step
-  const handleDeleteStep = (chainId: string, stepId: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const updated = chains.map((c) => {
-      if (c.id === chainId) {
-        return { ...c, steps: c.steps.filter((s) => s.id !== stepId) };
-      }
-      return c;
-    });
-    onChainsChange(updated);
-    if (editingStep?.stepId === stepId) {
-      setEditingStep(null);
-    }
-  };
-
-
-
-  // Clear all steps
-  const handleClearAllChainSteps = (chainId: string) => {
-    const updated = chains.map((c) => {
-      if (c.id === chainId) {
+  const handleUpdateCombatStep = (stepId: string, patch: Partial<ChainStep>) => {
+    onChainsChange(
+      chains.map((c) => {
+        if (c.id !== currentChain.id) return c;
         return {
           ...c,
-          steps: [
-            {
-              id: `step_${Date.now()}_1`,
-              key: '1',
-              castTimeSeconds: 1.5,
-              skillCooldownSeconds: 0,
-              repeatCount: 1,
-              independent: false,
-              actionType: 'press' as const,
-            },
-          ],
+          steps: c.steps.map((s) =>
+            s.id === stepId
+              ? {
+                  ...s,
+                  ...patch,
+                  key: patch.key !== undefined ? patch.key.toUpperCase() : s.key,
+                  actionType: 'press' as const,
+                }
+              : s
+          ),
         };
-      }
-      return c;
-    });
-    onChainsChange(updated);
-    setEditingStep(null);
+      })
+    );
   };
 
-  const editingStepData = editingStep
-    ? currentChain.steps.find((s) => s.id === editingStep.stepId)
-    : null;
-  const editingRegularIdx = editingStepData && editingStepData.stepType !== 'water' && editingStepData.stepType !== 'paw'
-    ? regularSteps.findIndex((s) => s.id === editingStepData.id)
-    : -1;
-  const prevRegularChainIdx = editingRegularIdx > 0
-    ? currentChain.steps.findIndex((s) => s.id === regularSteps[editingRegularIdx - 1].id)
-    : -1;
-  const nextRegularChainIdx = editingRegularIdx >= 0 && editingRegularIdx < regularSteps.length - 1
-    ? currentChain.steps.findIndex((s) => s.id === regularSteps[editingRegularIdx + 1].id)
-    : -1;
-  const editingStepChainIdx = editingStepData
-    ? currentChain.steps.findIndex((s) => s.id === editingStepData.id)
-    : -1;
+  const handleAddCombatStep = (key: string) => {
+    soundFx.playClick();
+    const newId = `step_${Date.now()}_${combatSteps.length + 1}`;
+    const newStep: ChainStep = {
+      id: newId,
+      key: key.toUpperCase(),
+      castTimeSeconds: 0,
+      skillCooldownSeconds: 0,
+      repeatCount: 1,
+      independent: false,
+      actionType: 'press',
+      stepType: 'skill',
+    };
+    onChainsChange(
+      chains.map((c) => (c.id === currentChain.id ? { ...c, steps: [...combatSteps, newStep] } : c))
+    );
+    setAddingSection(null);
+    setSelectedTarget({ section: 'combat', stepId: newId });
+  };
+
+  const handleDeleteCombatStep = (stepId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onChainsChange(
+      chains.map((c) =>
+        c.id === currentChain.id ? { ...c, steps: combatSteps.filter((s) => s.id !== stepId) } : c
+      )
+    );
+    if (selectedTarget?.section === 'combat' && selectedTarget.stepId === stepId) {
+      setSelectedTarget(null);
+    }
+  };
+
+  const handleResetCombat = () => {
+    soundFx.playClick();
+    const freshId = `step_${Date.now()}_1`;
+    onChainsChange(
+      chains.map((c) =>
+        c.id === currentChain.id
+          ? {
+              ...c,
+              steps: [
+                {
+                  id: freshId,
+                  key: '1',
+                  castTimeSeconds: 0,
+                  skillCooldownSeconds: 0,
+                  repeatCount: 1,
+                  independent: false,
+                  actionType: 'press' as const,
+                  stepType: 'skill' as const,
+                },
+              ],
+            }
+          : c
+      )
+    );
+    setSelectedTarget({ section: 'combat', stepId: freshId });
+  };
+
+  // ---------- 2. HEALS handlers ----------
+  const handleAddHeal = (key: string) => {
+    soundFx.playClick();
+    const next: HealStep[] = [...heals, { key: key.toUpperCase() }];
+    onHealsChange(next);
+    setAddingSection(null);
+    setSelectedTarget({ section: 'heals', index: next.length - 1 });
+  };
+
+  const handleUpdateHeal = (idx: number, patch: Partial<HealStep>) => {
+    onHealsChange(
+      heals.map((item, i) =>
+        i === idx
+          ? { ...item, ...patch, key: patch.key !== undefined ? patch.key.toUpperCase() : item.key }
+          : item
+      )
+    );
+  };
+
+  const handleReorderHeals = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= heals.length || toIdx >= heals.length) {
+      return;
+    }
+    soundFx.playClick();
+    const next = [...heals];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onHealsChange(next);
+    syncSelectionAfterReorder('heals', fromIdx, toIdx);
+  };
+
+  const handleDeleteHeal = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onHealsChange(heals.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('heals', idx);
+  };
+
+  const handleResetHeals = () => {
+    soundFx.playClick();
+    onHealsChange([]);
+    if (selectedTarget?.section === 'heals') setSelectedTarget(null);
+  };
+
+  // ---------- 3. MANA handlers ----------
+  const handleAddMana = (key: string) => {
+    soundFx.playClick();
+    const next: ManaStep[] = [
+      ...mana,
+      { key: key.toUpperCase(), mpBelowPercent: 40, manaKind: 'skill' },
+    ];
+    onManaChange(next);
+    setAddingSection(null);
+    setSelectedTarget({ section: 'mana', index: next.length - 1 });
+  };
+
+  const handleUpdateMana = (idx: number, patch: Partial<ManaStep>) => {
+    onManaChange(
+      mana.map((item, i) =>
+        i === idx
+          ? { ...item, ...patch, key: patch.key !== undefined ? patch.key.toUpperCase() : item.key }
+          : item
+      )
+    );
+  };
+
+  const handleReorderMana = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= mana.length || toIdx >= mana.length) {
+      return;
+    }
+    soundFx.playClick();
+    const next = [...mana];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onManaChange(next);
+    syncSelectionAfterReorder('mana', fromIdx, toIdx);
+  };
+
+  const handleDeleteMana = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onManaChange(mana.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('mana', idx);
+  };
+
+  const handleResetMana = () => {
+    soundFx.playClick();
+    onManaChange([]);
+    if (selectedTarget?.section === 'mana') setSelectedTarget(null);
+  };
+
+  // ---------- 4. FLASKS handlers ----------
+  const handleAddFlask = (key: string) => {
+    soundFx.playClick();
+    const next: FlaskStep[] = [...flasks, { key: key.toUpperCase() }];
+    onFlasksChange(next);
+    setAddingSection(null);
+    setSelectedTarget({ section: 'flasks', index: next.length - 1 });
+  };
+
+  const handleUpdateFlask = (idx: number, patch: Partial<FlaskStep>) => {
+    onFlasksChange(
+      flasks.map((item, i) =>
+        i === idx
+          ? { ...item, ...patch, key: patch.key !== undefined ? patch.key.toUpperCase() : item.key }
+          : item
+      )
+    );
+  };
+
+  const handleReorderFlasks = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= flasks.length ||
+      toIdx >= flasks.length
+    ) {
+      return;
+    }
+    soundFx.playClick();
+    const next = [...flasks];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onFlasksChange(next);
+    syncSelectionAfterReorder('flasks', fromIdx, toIdx);
+  };
+
+  const handleDeleteFlask = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onFlasksChange(flasks.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('flasks', idx);
+  };
+
+  const handleResetFlasks = () => {
+    soundFx.playClick();
+    onFlasksChange([]);
+    if (selectedTarget?.section === 'flasks') setSelectedTarget(null);
+  };
+
+  // ---------- 5. BUFFS handlers ----------
+  const handleAddBuff = (key: string) => {
+    soundFx.playClick();
+    const next: BuffStep[] = [...buffs, { key: key.toUpperCase() }];
+    onBuffsChange(next);
+    setAddingSection(null);
+    setSelectedTarget({ section: 'buffs', index: next.length - 1 });
+  };
+
+  const handleUpdateBuff = (idx: number, patch: Partial<BuffStep>) => {
+    onBuffsChange(
+      buffs.map((item, i) =>
+        i === idx
+          ? { ...item, ...patch, key: patch.key !== undefined ? patch.key.toUpperCase() : item.key }
+          : item
+      )
+    );
+  };
+
+  const handleReorderBuffs = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= buffs.length ||
+      toIdx >= buffs.length
+    ) {
+      return;
+    }
+    soundFx.playClick();
+    const next = [...buffs];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onBuffsChange(next);
+    syncSelectionAfterReorder('buffs', fromIdx, toIdx);
+  };
+
+  const handleDeleteBuff = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onBuffsChange(buffs.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('buffs', idx);
+  };
+
+  const handleResetBuffs = () => {
+    soundFx.playClick();
+    onBuffsChange([]);
+    if (selectedTarget?.section === 'buffs') setSelectedTarget(null);
+  };
+
+  // ---------- 6. DEBUFFS handlers ----------
+  const handleAddDebuff = (key: string) => {
+    soundFx.playClick();
+    const next: DebuffStep[] = [...debuffs, { key: key.toUpperCase() }];
+    onDebuffsChange(next);
+    setAddingSection(null);
+    setSelectedTarget({ section: 'debuffs', index: next.length - 1 });
+  };
+
+  const handleUpdateDebuff = (idx: number, patch: Partial<DebuffStep>) => {
+    onDebuffsChange(
+      debuffs.map((item, i) =>
+        i === idx
+          ? { ...item, ...patch, key: patch.key !== undefined ? patch.key.toUpperCase() : item.key }
+          : item
+      )
+    );
+  };
+
+  const handleReorderDebuffs = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= debuffs.length ||
+      toIdx >= debuffs.length
+    ) {
+      return;
+    }
+    soundFx.playClick();
+    const next = [...debuffs];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onDebuffsChange(next);
+    syncSelectionAfterReorder('debuffs', fromIdx, toIdx);
+  };
+
+  const handleDeleteDebuff = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onDebuffsChange(debuffs.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('debuffs', idx);
+  };
+
+  const handleResetDebuffs = () => {
+    soundFx.playClick();
+    onDebuffsChange([]);
+    if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
+  };
+
+  // Active item lookups
+  const selectedCombatStep =
+    selectedTarget?.section === 'combat'
+      ? combatSteps.find((s) => s.id === selectedTarget.stepId) || null
+      : null;
+
+  const selectedHealItem =
+    selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
+  const selectedManaItem =
+    selectedTarget?.section === 'mana' ? mana[selectedTarget.index] || null : null;
+  const selectedFlaskItem =
+    selectedTarget?.section === 'flasks' ? flasks[selectedTarget.index] || null : null;
+  const selectedBuffItem =
+    selectedTarget?.section === 'buffs' ? buffs[selectedTarget.index] || null : null;
+  const selectedDebuffItem =
+    selectedTarget?.section === 'debuffs' ? debuffs[selectedTarget.index] || null : null;
+
+  // Stealth ghost containers: invisible at rest, subtle border visible only on hover (matching ScheduleView)
+  const ghostSectionClass =
+    'group/section w-full rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent p-3 flex flex-col gap-2.5 transition-all duration-200';
+
+  const headerDividerClass =
+    'flex items-start sm:items-center justify-between gap-2 pb-1.5 border-b border-transparent group-hover/section:border-black/[0.07] dark:group-hover/section:border-white/[0.07] transition-colors duration-200';
+
+  const tileClass = (isSelected: boolean, isDragged: boolean, isDragTarget: boolean) =>
+    `w-11 h-11 rounded-lg p-1 relative flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-150 group select-none ${
+      isDragged
+        ? 'opacity-30 scale-90 border border-dashed border-zinc-400 dark:border-zinc-500'
+        : isDragTarget
+        ? 'border-2 border-zinc-950 dark:border-white scale-105 bg-black/10 dark:bg-white/15 z-30'
+        : isSelected
+        ? 'border-2 border-zinc-950 dark:border-white text-zinc-950 dark:text-white bg-black/[0.06] dark:bg-white/[0.08] z-20'
+        : 'border border-black/15 dark:border-white/[0.12] hover:border-black/40 dark:hover:border-white/35 bg-transparent'
+    }`;
+
+  const renderAddButton = (
+    sec: SectionId,
+    onCaptured: (key: string) => void,
+    titleRu: string,
+    titleEn: string
+  ) =>
+    addingSection === sec ? (
+      <button
+        ref={addingBtnRef}
+        type="button"
+        tabIndex={0}
+        autoFocus
+        onBlur={() => setAddingSection(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setAddingSection(null);
+            return;
+          }
+          const captured = getPhysicalKeyFromEvent(e);
+          if (captured !== null) {
+            e.preventDefault();
+            e.stopPropagation();
+            onCaptured(captured);
+          }
+        }}
+        className="w-11 h-11 rounded-lg border-2 border-zinc-950 dark:border-white bg-black/10 dark:bg-white/15 text-zinc-950 dark:text-white animate-pulse font-mono font-bold text-[10px] flex items-center justify-center cursor-pointer shrink-0 outline-none"
+        title={isRu ? 'Нажмите клавишу (Esc — отмена)' : 'Press key (Esc to cancel)'}
+      >
+        {isRu ? 'ЖМИ' : 'PRESS'}
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          soundFx.playClick();
+          setAddingSection(sec);
+        }}
+        title={isRu ? titleRu : titleEn}
+        className="w-11 h-11 rounded-lg border border-dashed border-black/20 dark:border-white/20 hover:border-black/50 dark:hover:border-white/50 hover:bg-black/5 dark:hover:bg-white/5 text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-all flex items-center justify-center cursor-pointer shrink-0"
+      >
+        <Plus className="w-4 h-4 stroke-[1.5]" />
+      </button>
+    );
+
+  const renderResetButton = (onReset: () => void, disabled = false) => (
+    <button
+      type="button"
+      onClick={onReset}
+      disabled={disabled}
+      title={isRu ? 'Сбросить' : 'Reset'}
+      className="px-1.5 py-0.5 rounded-md border border-transparent hover:border-black/15 dark:hover:border-white/15 bg-transparent text-zinc-500 hover:text-zinc-950 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer inline-flex items-center gap-1 text-[11px] font-mono shrink-0"
+    >
+      <RotateCcw className="w-3 h-3" />
+      <span className="hidden sm:inline">{isRu ? 'Сбросить' : 'Reset'}</span>
+    </button>
+  );
 
   return (
-    <div className="flex flex-col gap-4 w-full select-none text-zinc-900 dark:text-zinc-100 font-sans">
-      {/* 1. TOP BAR: Header & Clear Action */}
-      <div className="flex items-center justify-between pb-2 border-b border-black/10 dark:border-white/10">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
-            {isRu ? 'ПОСЛЕДОВАТЕЛЬНОСТЬ ЗАКЛИНАНИЙ' : 'SPELL ROTATION SEQUENCE'}
-          </span>
-          <span className="text-[10px] font-mono text-zinc-500">
-            ({regularSteps.length} {isRu ? 'слотов' : 'slots'})
-          </span>
+    <div className="flex flex-col gap-2.5 w-full select-none text-zinc-900 dark:text-zinc-100 font-sans">
+      {/* =====================================================================
+          1. БОЙ / COMBAT
+          ===================================================================== */}
+      <section data-tour="rotation-combat" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex items-center gap-2 min-w-0">
+            <Sword
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Бой' : 'Combat'}
+            </span>
+          </div>
+          {renderResetButton(handleResetCombat)}
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleClearAllChainSteps(currentChain.id)}
-          title={isRu ? 'Сбросить ротацию' : 'Reset rotation'}
-          className="p-1.5 rounded-lg border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-mono"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">{isRu ? 'Сбросить' : 'Reset'}</span>
-        </button>
-      </div>
+        {/* Tiles Row */}
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {combatSteps.map((step, idx) => {
+            const isCasting =
+              activeCasting?.chainId === currentChain.id && activeCasting?.stepId === step.id;
+            const isSelected =
+              selectedTarget?.section === 'combat' && selectedTarget.stepId === step.id;
+            const isDragged = dragState?.section === 'combat' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'combat' && dragOver.idx === idx && dragState?.fromIdx !== idx;
 
-      {/* 2. SPELL SLOTS ROW (Ghost Action Bar) */}
-      <div data-tour="rotation-sequence" className="p-3 rounded-xl bg-transparent border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] flex flex-wrap items-center gap-2.5 min-h-[64px] transition-all duration-200">
-        {regularSteps.map((step, idx) => {
-          const chainIdx = currentChain.steps.findIndex((s) => s.id === step.id);
-          const isCasting = activeCasting?.chainId === currentChain.id && activeCasting?.stepId === step.id;
-          const isCurrentlyEditing = editingStep?.stepId === step.id;
-          const isDragged = draggedIdx === chainIdx;
-          const isDragOver = dragOverIdx === chainIdx && draggedIdx !== chainIdx;
+            return (
+              <div
+                key={step.id}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'combat', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'combat') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'combat' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'combat', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'combat' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'combat' && dragState.fromIdx !== idx) {
+                    handleReorderCombatSteps(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'combat', stepId: step.id })}
+                className={tileClass(isSelected || isCasting, isDragged, isDragTarget)}
+                title={isRu ? 'Клик — настроить, перетаскивание — порядок' : 'Click to edit, drag to reorder'}
+              >
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
+                </span>
 
-          return (
-            <div
-              key={step.id}
-              draggable={true}
-              onDragStart={(e) => {
-                setDraggedIdx(chainIdx);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', String(chainIdx));
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (dragOverIdx !== chainIdx) {
-                  setDragOverIdx(chainIdx);
-                }
-              }}
-              onDragLeave={() => {
-                if (dragOverIdx === chainIdx) {
-                  setDragOverIdx(null);
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (draggedIdx !== null && draggedIdx !== chainIdx) {
-                  handleReorderSteps(draggedIdx, chainIdx);
-                }
-                setDraggedIdx(null);
-                setDragOverIdx(null);
-              }}
-              onDragEnd={() => {
-                setDraggedIdx(null);
-                setDragOverIdx(null);
-              }}
-              onClick={() => setEditingStep({ chainId: currentChain.id, stepId: step.id })}
-              className={`w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg p-1 relative flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-150 group select-none ${
-                isDragged
-                  ? 'opacity-30 scale-90 border-dashed border-zinc-400 dark:border-zinc-500'
-                  : isDragOver
-                  ? 'border-2 border-zinc-950 dark:border-white scale-105 shadow-[0_0_12px_rgba(255,255,255,0.3)] bg-black/10 dark:bg-white/15 z-30'
-                  : isCasting
-                  ? 'border border-zinc-950 dark:border-white text-zinc-950 dark:text-white scale-105 z-20'
-                  : isCurrentlyEditing
-                  ? 'border border-zinc-950 dark:border-white text-zinc-950 dark:text-white z-20'
-                  : 'border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent'
-              }`}
-              title={isRu ? 'Зажмите и перетащите, чтобы переместить слот вперёд или назад' : 'Drag to reorder slot forward or backward'}
-            >
-              {/* Slot Index */}
-              <span className="absolute top-1 left-1.5 text-[8px] font-mono font-medium pointer-events-none text-zinc-400 dark:text-zinc-600">
-                {idx + 1}
-              </span>
+                {combatSteps.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteCombatStep(step.id, e)}
+                    title={isRu ? 'Удалить' : 'Delete'}
+                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                  >
+                    ✕
+                  </button>
+                )}
 
-              {/* Remove Step '✕' on hover */}
-              {regularSteps.length > 1 && (
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    step.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {step.key || '—'}
+                </div>
+              </div>
+            );
+          })}
+
+          {renderAddButton('combat', handleAddCombatStep, 'Добавить умение', 'Add combat skill')}
+        </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
+        {(selectedCombatStep || tourPreviewSection === 'combat') && (
+          <div
+            data-tour="rotation-combat-editor"
+            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={selectedCombatStep ? selectedCombatStep.key || '' : '1'}
+                onChange={(k) => {
+                  if (selectedCombatStep) handleUpdateCombatStep(selectedCombatStep.id, { key: k });
+                }}
+                isCapturing={selectedCombatStep ? isEditorKeyCapturing : false}
+                setIsCapturing={(v) => {
+                  if (selectedCombatStep) setIsEditorKeyCapturing(v);
+                }}
+                isRu={isRu}
+              />
+
+              <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
+
+              {/* Mode toggle: Sequential / ASAP */}
+              <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
                 <button
                   type="button"
-                  onClick={(e) => handleDeleteStep(currentChain.id, step.id, e)}
-                  title={isRu ? 'Удалить умение' : 'Delete spell'}
+                  onClick={() => {
+                    if (selectedCombatStep) {
+                      handleUpdateCombatStep(selectedCombatStep.id, { independent: false });
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                    !(selectedCombatStep?.independent ?? false)
+                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  {isRu ? 'По очереди' : 'Sequential'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedCombatStep) {
+                      handleUpdateCombatStep(selectedCombatStep.id, { independent: true });
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer inline-flex items-center gap-1 ${
+                    selectedCombatStep?.independent
+                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
+                  }`}
+                >
+                  <Zap fill="none" className="w-2.5 h-2.5" />
+                  <span>{isRu ? 'По готовности' : 'ASAP'}</span>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                setTourPreviewSection(null);
+              }}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* =====================================================================
+          2. ХИЛ / HEALS (key only)
+          ===================================================================== */}
+      <section data-tour="rotation-heals" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <Heart
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Хил' : 'Heal'}
+            </span>
+            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+              —{' '}
+              {isRu
+                ? 'когда лечиться, бот решает сам: в бою — успеет ли убить моба, вне боя — когда HP заметно просел'
+                : 'the bot decides when to heal: in combat based on whether it can finish the mob, out of combat when HP drops noticeably'}
+            </span>
+          </div>
+          {renderResetButton(handleResetHeals, heals.length === 0)}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {heals.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'heals' && selectedTarget.index === idx;
+            const isDragged = dragState?.section === 'heals' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'heals' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+
+            return (
+              <div
+                key={`heal_${idx}_${item.key}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'heals', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'heals') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'heals' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'heals', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'heals' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'heals' && dragState.fromIdx !== idx) {
+                    handleReorderHeals(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'heals', index: idx })}
+                className={tileClass(isSelected, isDragged, isDragTarget)}
+                title={isRu ? `Хил #${idx + 1}` : `Heal #${idx + 1}`}
+              >
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteHeal(idx, e)}
+                  title={isRu ? 'Удалить' : 'Delete'}
                   className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
                   ✕
                 </button>
-              )}
 
-              {/* Center Keycap Label */}
-              <div
-                className={`w-full text-center font-mono font-bold text-xs tracking-wide transition-colors pointer-events-none select-none ${
-                  step.key
-                    ? 'text-zinc-950 dark:text-white'
-                    : 'text-zinc-400 dark:text-zinc-600'
-                }`}
-              >
-                {step.key || '—'}
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
+                </div>
               </div>
+            );
+          })}
 
-              {step.hpBelowPercent != null && (
-                <span className="absolute top-1 right-1 text-[7px] font-mono font-medium text-zinc-700 dark:text-zinc-300 bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/20 rounded px-0.5">
-                  &lt;{step.hpBelowPercent}%
-                </span>
-              )}
+          {renderAddButton('heals', handleAddHeal, 'Добавить хил', 'Add heal skill')}
+        </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor (Key only) */}
+        {selectedTarget?.section === 'heals' && selectedHealItem && (
+          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={selectedHealItem.key}
+                onChange={(k) => handleUpdateHeal(selectedTarget.index, { key: k })}
+                isCapturing={isEditorKeyCapturing}
+                setIsCapturing={setIsEditorKeyCapturing}
+                isRu={isRu}
+              />
             </div>
-          );
-        })}
 
-        {/* Regular Add Step '+' Button - morphs coolly into glowing 'ЖМИ' on click */}
-        {isAddingNewStep === 'regular' ? (
-          <button
-            ref={addingBtnRef}
-            type="button"
-            tabIndex={0}
-            autoFocus
-            onBlur={() => setIsAddingNewStep(null)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setIsAddingNewStep(null);
-                return;
-              }
-              const captured = getPhysicalKeyFromEvent(e);
-              if (captured !== null) {
-                e.preventDefault();
-                e.stopPropagation();
-                handleCreateStepWithKey(currentChain.id, captured, 'skill');
-              }
-            }}
-            className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border-2 border-zinc-950 dark:border-white bg-black/10 dark:bg-white/15 text-zinc-950 dark:text-white shadow-[0_0_14px_rgba(255,255,255,0.4)] scale-105 animate-pulse font-mono font-bold text-[11px] sm:text-xs flex items-center justify-center cursor-pointer shrink-0 transition-all outline-none"
-            title={isRu ? 'Нажмите любую клавишу на клавиатуре (Esc для отмены)' : 'Press any key on keyboard (Esc to cancel)'}
-          >
-            {isRu ? 'ЖМИ' : 'PRESS'}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playClick();
-              setIsAddingNewStep('regular');
-            }}
-            title={isRu ? 'Добавить слот в ротацию' : 'Add slot to rotation'}
-            className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border border-dashed border-black/20 dark:border-white/20 hover:border-black/50 dark:hover:border-white hover:bg-black/5 dark:hover:bg-white/5 text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-all flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4 stroke-[1.5]" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setSelectedTarget(null)}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
+      </section>
 
-        {/* Blue Water / Mana Droplet Button/Slot (to the right of '+') */}
-        <div data-tour="rotation-water" className="inline-flex shrink-0 relative group">
-          {isAddingNewStep === 'water' ? (
-            <button
-              ref={addingBtnRef}
-              type="button"
-              tabIndex={0}
-              autoFocus
-              onBlur={() => setIsAddingNewStep(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setIsAddingNewStep(null);
-                  return;
-                }
-                const captured = getPhysicalKeyFromEvent(e);
-                if (captured !== null) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  handleCreateStepWithKey(currentChain.id, captured, 'water');
-                }
-              }}
-              className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border-2 border-blue-400 bg-blue-500/20 text-blue-300 shadow-[0_0_14px_rgba(59,130,246,0.5)] scale-105 animate-pulse font-mono font-bold text-[11px] sm:text-xs flex items-center justify-center cursor-pointer shrink-0 transition-all outline-none"
-              title={isRu ? 'Нажмите клавишу для слота воды (Esc для отмены)' : 'Press key for water slot (Esc to cancel)'}
-            >
-              {isRu ? 'ЖМИ' : 'PRESS'}
-            </button>
-          ) : waterStep ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setEditingStep({ chainId: currentChain.id, stepId: waterStep.id })}
-                title={isRu ? 'Слот для воды (манареген) — кликните для настройки' : 'Water slot (mana regen) — click to configure'}
-                className={`w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg p-1 relative flex flex-col items-center justify-center cursor-pointer transition-all duration-150 select-none ${
-                  activeCasting?.chainId === currentChain.id && activeCasting?.stepId === waterStep.id
-                    ? 'border-2 border-blue-300 text-blue-200 scale-105 bg-blue-500/20 z-20'
-                    : editingStep?.stepId === waterStep.id
-                    ? 'border-2 border-blue-400 text-blue-300 shadow-[0_0_12px_rgba(59,130,246,0.35)] bg-blue-500/15 z-20'
-                    : 'border border-blue-500/45 bg-blue-500/10 hover:border-blue-400 hover:bg-blue-500/15 text-blue-400'
-                }`}
-              >
-                <Droplet className="absolute top-1 right-1 w-2.5 h-2.5 stroke-[2] text-blue-400 fill-blue-400/35 pointer-events-none" />
-                <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide transition-colors pointer-events-none select-none ${
-                    waterStep.key
-                      ? 'text-blue-600 dark:text-blue-300'
-                      : 'text-blue-400/60'
-                  }`}
-                >
-                  {waterStep.key || '—'}
-                </div>
-                {waterStep.mpBelowPercent != null && (
-                  <span className="absolute bottom-0.5 right-1 text-[7px] font-mono font-medium leading-none text-blue-400/80 pointer-events-none select-none">
-                    &lt;{waterStep.mpBelowPercent}%
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => handleDeleteStep(currentChain.id, waterStep.id, e)}
-                title={isRu ? 'Удалить слот воды' : 'Delete water slot'}
-                className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
-              >
-                ✕
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setIsAddingNewStep('water');
-              }}
-              title={isRu ? 'Добавить слот для воды (манареген)' : 'Add water/mana slot'}
-              className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border border-dashed border-blue-500/60 hover:border-blue-400 hover:bg-blue-500/10 text-blue-400 hover:text-blue-300 transition-all flex items-center justify-center cursor-pointer shrink-0 relative"
-            >
-              <Droplet className="w-5 h-5 stroke-[1.75] text-blue-400 group-hover:scale-110 transition-transform" />
-            </button>
-          )}
+      {/* =====================================================================
+          3. МАНА / MANA
+          ===================================================================== */}
+      <section data-tour="rotation-mana" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <Droplet
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Мана' : 'Mana'}
+            </span>
+            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+              —{' '}
+              {isRu
+                ? 'скил жмётся раньше зелья, если доступен'
+                : 'skill casts before potion if available'}
+            </span>
+          </div>
+          {renderResetButton(handleResetMana, mana.length === 0)}
         </div>
 
-        {/* Orange Paw Separate Bind Slot (to the right of Water) */}
-        <div data-tour="rotation-paw" className="inline-flex shrink-0 relative group">
-          {isAddingNewStep === 'paw' ? (
-            <button
-              ref={addingBtnRef}
-              type="button"
-              tabIndex={0}
-              autoFocus
-              onBlur={() => setIsAddingNewStep(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setIsAddingNewStep(null);
-                  return;
-                }
-                const captured = getPhysicalKeyFromEvent(e);
-                if (captured !== null) {
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {mana.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'mana' && selectedTarget.index === idx;
+            const isDragged = dragState?.section === 'mana' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'mana' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+
+            return (
+              <div
+                key={`mana_${idx}_${item.key}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'mana', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'mana') return;
                   e.preventDefault();
-                  e.stopPropagation();
-                  handleCreateStepWithKey(currentChain.id, captured, 'paw');
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'mana' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'mana', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'mana' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'mana' && dragState.fromIdx !== idx) {
+                    handleReorderMana(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'mana', index: idx })}
+                className={tileClass(isSelected, isDragged, isDragTarget)}
+                title={
+                  isRu
+                    ? `${
+                        item.manaKind === 'skill'
+                          ? 'Скил'
+                          : item.manaKind === 'potion'
+                          ? 'Зелье'
+                          : 'Вода (вне боя)'
+                      } • МП <${item.mpBelowPercent}%`
+                    : `${item.manaKind} • MP <${item.mpBelowPercent}%`
                 }
-              }}
-              className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border-2 border-orange-400 bg-orange-500/20 text-orange-300 shadow-[0_0_14px_rgba(249,115,22,0.5)] scale-105 animate-pulse font-mono font-bold text-[11px] sm:text-xs flex items-center justify-center cursor-pointer shrink-0 transition-all outline-none relative"
-              title={isRu ? 'Нажмите клавишу для отдельного бинда (Esc для отмены)' : 'Press key for separate bind (Esc to cancel)'}
-            >
-              <PawPrint className="absolute top-1 right-1 w-2.5 h-2.5 stroke-[2] text-orange-300 fill-orange-300/35 pointer-events-none" />
-              {isRu ? 'ЖМИ' : 'PRESS'}
-            </button>
-          ) : pawStep ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setEditingStep({ chainId: currentChain.id, stepId: pawStep.id })}
-                title={isRu ? 'Отдельный бинд — кликните для настройки' : 'Separate keybind — click to configure'}
-                className={`w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg p-1 relative flex flex-col items-center justify-center cursor-pointer transition-all duration-150 select-none ${
-                  activeCasting?.chainId === currentChain.id && activeCasting?.stepId === pawStep.id
-                    ? 'border-2 border-orange-300 text-orange-200 scale-105 bg-orange-500/20 z-20'
-                    : editingStep?.stepId === pawStep.id
-                    ? 'border-2 border-orange-400 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,0.35)] bg-orange-500/15 z-20'
-                    : 'border border-orange-500/45 bg-orange-500/10 hover:border-orange-400 hover:bg-orange-500/15 text-orange-400'
-                }`}
               >
-                <PawPrint className="absolute top-1 right-1 w-2.5 h-2.5 stroke-[2] text-orange-400 fill-orange-400/35 pointer-events-none" />
-                <div
-                  className={`w-full text-center font-mono font-bold text-xs tracking-wide transition-colors pointer-events-none select-none ${
-                    pawStep.key
-                      ? 'text-orange-600 dark:text-orange-300'
-                      : 'text-orange-400/60'
-                  }`}
-                >
-                  {pawStep.key || '—'}
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => handleDeleteStep(currentChain.id, pawStep.id, e)}
-                title={isRu ? 'Удалить бинд' : 'Delete bind'}
-                className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
-              >
-                ✕
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                setIsAddingNewStep('paw');
-              }}
-              title={isRu ? 'Добавить отдельный бинд' : 'Add separate bind'}
-              className="w-[44px] sm:w-[48px] h-[44px] sm:h-[48px] rounded-lg border border-dashed border-orange-500/60 bg-orange-500/[0.06] hover:border-orange-400 hover:bg-orange-500/15 text-orange-400 hover:text-orange-300 transition-all flex items-center justify-center cursor-pointer shrink-0 relative"
-            >
-              <PawPrint className="absolute top-1 right-1 w-3 h-3 stroke-[2] text-orange-400 fill-orange-400/35 pointer-events-none group-hover:scale-110 transition-transform" />
-              <Plus className="w-3.5 h-3.5 stroke-[1.75] text-orange-400/70" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 3. DOCKED BOTTOM EDITING PANEL (Ghost Mode) */}
-      <div data-tour="rotation-editor" className="w-full rounded-2xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent p-4 shadow-none transition-all duration-200">
-        {editingStep && editingStepData ? (
-          <div className="flex flex-col gap-3.5">
-            {/* Panel Header */}
-            <div className="flex items-center justify-between pb-2.5 border-b border-transparent">
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-mono font-medium tracking-wide text-zinc-950 dark:text-white flex items-center gap-2">
-                  {editingStepData.stepType === 'water' ? (
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-blue-400 bg-blue-500/10 border border-blue-500/20 inline-flex items-center">
-                      <Droplet className="w-3.5 h-3.5 text-blue-400 fill-blue-400/25" />
-                    </span>
-                  ) : editingStepData.stepType === 'paw' ? (
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-orange-400 bg-orange-500/10 border border-orange-500/20 inline-flex items-center">
-                      <PawPrint className="w-3.5 h-3.5 text-orange-400 fill-orange-400/25" />
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-zinc-950 dark:text-white">
-                      #{editingRegularIdx + 1}
-                    </span>
-                  )}
-                  <span>
-                    {editingStepData.stepType === 'water'
-                      ? isRu
-                        ? 'Слот для воды (манареген)'
-                        : 'Water slot (mana regen)'
-                      : editingStepData.stepType === 'paw'
-                      ? isRu
-                        ? 'Отдельный бинд'
-                        : 'Separate keybind'
-                      : isRu
-                      ? 'Редактирование умения'
-                      : 'Edit spell slot'}
-                  </span>
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
                 </span>
-                {editingStepData.stepType !== 'water' && editingStepData.stepType !== 'paw' && (
-                  <div className="flex items-center gap-0.5 ml-1">
-                    <button
-                      type="button"
-                      disabled={prevRegularChainIdx < 0 || editingStepChainIdx < 0}
-                      onClick={() => handleReorderSteps(editingStepChainIdx, prevRegularChainIdx)}
-                      className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white disabled:opacity-20 disabled:pointer-events-none cursor-pointer transition-colors"
-                      title={isRu ? 'Переместить назад (влево)' : 'Move left'}
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={nextRegularChainIdx < 0 || editingStepChainIdx < 0}
-                      onClick={() => handleReorderSteps(editingStepChainIdx, nextRegularChainIdx)}
-                      className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white disabled:opacity-20 disabled:pointer-events-none cursor-pointer transition-colors"
-                      title={isRu ? 'Переместить вперёд (вправо)' : 'Move right'}
-                    >
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-                <span
-                  className={`text-xs font-mono ${
-                    editingStepData.stepType === 'water'
-                      ? 'text-blue-400'
-                      : editingStepData.stepType === 'paw'
-                      ? 'text-orange-400'
-                      : 'text-zinc-500'
-                  }`}
-                >
-                  {draftStep.key ? `[${draftStep.key}]` : isRu ? '(клавиша не привязана)' : '(no key)'}
-                </span>
-              </div>
 
-              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingStep(null)}
-                  className="p-1 rounded-lg text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-                  title={isRu ? 'Закрыть панель' : 'Close panel'}
+                  onClick={(e) => handleDeleteMana(idx, e)}
+                  title={isRu ? 'Удалить' : 'Delete'}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                 >
-                  <X className="w-4 h-4" />
+                  ✕
                 </button>
-              </div>
-            </div>
 
-            {/* Editing Cards: 2-card layout for Water, 1-card layout for Paw, 2-card layout for Regular Skills */}
-            {editingStepData.stepType === 'paw' ? (
-              <div className="grid grid-cols-1 gap-3 max-w-xs">
-                <div className="p-3 rounded-xl border border-transparent hover:border-orange-500/20 bg-transparent flex flex-col justify-between gap-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      1. {isRu ? 'Клавиша' : 'Keybind'}
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        tabIndex={0}
-                        onClick={() => setIsPanelKeyCapturing(true)}
-                        onBlur={() => setIsPanelKeyCapturing(false)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          const captured = getPhysicalKeyFromEvent(e);
-                          if (captured !== null) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleUpdateCurrentStep({ key: captured.toUpperCase() });
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        className={`h-7 px-2.5 rounded font-mono font-bold text-xs uppercase flex items-center justify-center border transition-all cursor-pointer outline-none select-none ${
-                          isPanelKeyCapturing
-                            ? 'border-orange-400 text-orange-400 animate-pulse bg-orange-500/15'
-                            : draftStep.key
-                            ? 'bg-transparent border-orange-500/35 text-orange-600 dark:text-orange-300 hover:border-orange-400'
-                            : 'bg-transparent border-dashed border-orange-500/35 text-orange-400/70 hover:border-orange-400'
-                        }`}
-                      >
-                        <span>{isPanelKeyCapturing ? (isRu ? '[ЖМИ]' : '[PRESS]') : `[${draftStep.key || '—'}]`}</span>
-                      </button>
-
-                      {draftStep.key && (
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateCurrentStep({ key: '' })}
-                          className="w-7 h-7 rounded text-zinc-400 hover:text-red-500 text-xs flex items-center justify-center transition-colors cursor-pointer"
-                          title={isRu ? 'Очистить клавишу' : 'Clear key'}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    {isPanelKeyCapturing
-                      ? isRu
-                        ? 'ЖМИ КЛАВИШУ НА КЛАВИАТУРЕ...'
-                        : 'PRESS KEY ON KEYBOARD...'
-                      : isRu
-                      ? 'кликните для назначения клавиши'
-                      : 'click to assign key'}
-                  </span>
-                </div>
-              </div>
-            ) : editingStepData.stepType === 'water' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-xl">
-                {/* CARD 1: Keybind Capture */}
-                <div className="p-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent flex flex-col justify-between gap-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      1. {isRu ? 'Клавиша' : 'Keybind'}
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        tabIndex={0}
-                        onClick={() => setIsPanelKeyCapturing(true)}
-                        onBlur={() => setIsPanelKeyCapturing(false)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          const captured = getPhysicalKeyFromEvent(e);
-                          if (captured !== null) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleUpdateCurrentStep({ key: captured.toUpperCase() });
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        className={`h-7 px-2.5 rounded font-mono font-bold text-xs uppercase flex items-center justify-center border transition-all cursor-pointer outline-none select-none ${
-                          isPanelKeyCapturing
-                            ? 'border-zinc-950 dark:border-white text-zinc-950 dark:text-white animate-pulse bg-black/5 dark:bg-white/10'
-                            : draftStep.key
-                            ? 'bg-transparent border-black/20 dark:border-white/20 text-zinc-950 dark:text-white hover:border-black/40 dark:hover:border-white/40'
-                            : 'bg-transparent border-dashed border-black/20 dark:border-white/20 text-zinc-400 hover:border-black/40 dark:hover:border-white/40'
-                        }`}
-                      >
-                        <span>{isPanelKeyCapturing ? (isRu ? '[ЖМИ]' : '[PRESS]') : `[${draftStep.key || '—'}]`}</span>
-                      </button>
-
-                      {draftStep.key && (
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateCurrentStep({ key: '' })}
-                          className="w-7 h-7 rounded text-zinc-400 hover:text-red-500 text-xs flex items-center justify-center transition-colors cursor-pointer"
-                          title={isRu ? 'Очистить клавишу' : 'Clear key'}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    {isPanelKeyCapturing
-                      ? isRu
-                        ? 'ЖМИ КЛАВИШУ НА КЛАВИАТУРЕ...'
-                        : 'PRESS KEY ON KEYBOARD...'
-                      : isRu
-                      ? 'кликните для назначения клавиши'
-                      : 'click to assign key'}
-                  </span>
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
                 </div>
 
-                {/* CARD 2: MP Below Condition ONLY (styled exactly like HP, without presets) */}
-                <div className="p-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent flex flex-col justify-between gap-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      2. {isRu ? 'Условие' : 'Condition'}
-                    </label>
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      {draftStep.mpBelowPercent != null ? `<${draftStep.mpBelowPercent}%` : '—'}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5 font-medium">
-                        <Droplet className="w-3.5 h-3.5 text-blue-400 fill-blue-400/40 animate-pulse shrink-0" />
-                        <span>{isRu ? 'Если MP ниже:' : 'If MP below:'}</span>
-                      </span>
-                      <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-transparent border border-black/15 dark:border-white/10 hover:border-black/30 dark:hover:border-white/20 focus-within:border-zinc-950 dark:focus-within:border-white">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={mpInputStr}
-                          onChange={(e) => {
-                            const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
-                            setMpInputStr(raw);
-                            const val = parseInt(raw, 10);
-                            const validMp = !isNaN(val) ? Math.min(100, Math.max(1, val)) : null;
-                            handleUpdateCurrentStep({ mpBelowPercent: validMp, independent: true });
-                          }}
-                          className="w-8 bg-transparent text-center font-mono font-bold text-xs text-zinc-950 dark:text-white outline-none"
-                          placeholder="—"
-                        />
-                        <span className="text-[10px] font-mono text-zinc-500">%</span>
-                      </div>
-                    </div>
-                    <span className="text-[9px] font-mono text-zinc-400 dark:text-zinc-500 pl-5 leading-tight">
-                      {isRu ? 'для манарегена / питья воды' : 'for mana recovery'}
-                    </span>
-                  </div>
-                </div>
+                <span className="absolute bottom-0.5 right-1 text-[7px] font-mono tabular-nums font-medium leading-none text-zinc-500 dark:text-zinc-400 pointer-events-none">
+                  &lt;{item.mpBelowPercent}%
+                </span>
               </div>
-            ) : (
-              /* Regular 2 cards for skill slots */
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {/* CARD 1: Keybind Capture & HP Below */}
-                <div data-tour="rotation-keybind" className="p-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent flex flex-col justify-between gap-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      1. {isRu ? 'Клавиша' : 'Keybind'}
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        tabIndex={0}
-                        onClick={() => setIsPanelKeyCapturing(true)}
-                        onBlur={() => setIsPanelKeyCapturing(false)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') {
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                            return;
-                          }
-                          const captured = getPhysicalKeyFromEvent(e);
-                          if (captured !== null) {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleUpdateCurrentStep({ key: captured.toUpperCase() });
-                            setIsPanelKeyCapturing(false);
-                            e.currentTarget.blur();
-                          }
-                        }}
-                        className={`h-7 px-2.5 rounded font-mono font-bold text-xs uppercase flex items-center justify-center border transition-all cursor-pointer outline-none select-none ${
-                          isPanelKeyCapturing
-                            ? 'border-zinc-950 dark:border-white text-zinc-950 dark:text-white animate-pulse bg-black/5 dark:bg-white/10'
-                            : draftStep.key
-                            ? 'bg-transparent border-black/20 dark:border-white/20 text-zinc-950 dark:text-white hover:border-black/40 dark:hover:border-white/40'
-                            : 'bg-transparent border-dashed border-black/20 dark:border-white/20 text-zinc-400 hover:border-black/40 dark:hover:border-white/40'
-                        }`}
-                      >
-                        <span>{isPanelKeyCapturing ? (isRu ? '[ЖМИ]' : '[PRESS]') : `[${draftStep.key || '—'}]`}</span>
-                      </button>
+            );
+          })}
 
-                      {draftStep.key && (
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateCurrentStep({ key: '' })}
-                          className="w-7 h-7 rounded text-zinc-400 hover:text-red-500 text-xs flex items-center justify-center transition-colors cursor-pointer"
-                          title={isRu ? 'Очистить клавишу' : 'Clear key'}
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  </div>
+          {renderAddButton('mana', handleAddMana, 'Добавить ману', 'Add mana bind')}
+        </div>
 
-                  <span className="text-[10px] text-zinc-500 font-mono">
-                    {isPanelKeyCapturing
-                      ? isRu
-                        ? 'ЖМИ КЛАВИШУ НА КЛАВИАТУРЕ...'
-                        : 'PRESS KEY ON KEYBOARD...'
-                      : isRu
-                      ? 'кликните для назначения клавиши'
-                      : 'click to assign key'}
-                  </span>
-
-                  {/* HP Below Function inserted into Container 1 */}
-                  <div data-tour="rotation-healing" className="flex flex-col gap-1 pt-1.5 border-t border-black/5 dark:border-white/5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5 font-medium">
-                        <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500/40 animate-pulse shrink-0" />
-                        <span>{isRu ? 'Если HP ниже:' : 'If HP below:'}</span>
-                      </span>
-                      <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-transparent border border-black/15 dark:border-white/10 hover:border-black/30 dark:hover:border-white/20 focus-within:border-zinc-950 dark:focus-within:border-white">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={hpInputStr}
-                          onChange={(e) => {
-                            const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
-                            setHpInputStr(raw);
-                            const val = parseInt(raw, 10);
-                            const validHp = !isNaN(val) ? Math.min(100, Math.max(1, val)) : null;
-                            if (validHp != null) {
-                              handleUpdateCurrentStep({ hpBelowPercent: validHp, independent: true });
-                            } else {
-                              handleUpdateCurrentStep({ hpBelowPercent: null });
-                            }
-                          }}
-                          className="w-8 bg-transparent text-center font-mono font-bold text-xs text-zinc-950 dark:text-white outline-none"
-                          placeholder="—"
-                        />
-                        <span className="text-[10px] font-mono text-zinc-500">%</span>
-                      </div>
-                    </div>
-                    <span className="text-[9px] font-mono text-zinc-400 dark:text-zinc-500 pl-5 leading-tight">
-                      {isRu ? 'для лечащих скилов' : 'for healing skills'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* CARD 2: Trigger Condition & Cooldowns & Cast Time */}
-                <div data-tour="rotation-timings" className="p-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent flex flex-col justify-between gap-2.5 transition-all">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                      2. {isRu ? 'Условие' : 'Condition'}
-                    </label>
-
-                    {/* Pulsing White CD badge until user enters a number */}
-                    {(() => {
-                      const isCdEmptyOrZero =
-                        !draftStep.skillCooldownSeconds ||
-                        draftStep.skillCooldownSeconds === 0 ||
-                        cdInputStr.trim() === '' ||
-                        cdInputStr.trim() === '0';
-                      return (
-                        <div
-                          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all ${
-                            isCdEmptyOrZero
-                              ? 'animate-pulse bg-white/10 border border-white text-white shadow-[0_0_10px_rgba(255,255,255,0.3)] ring-1 ring-white/30'
-                              : 'bg-transparent border border-black/15 dark:border-white/20 text-zinc-950 dark:text-white'
-                          }`}
-                        >
-                          <span className={`text-[10px] font-mono font-bold tracking-wider ${isCdEmptyOrZero ? 'text-white font-extrabold' : 'text-zinc-300'}`}>
-                            {isRu ? 'КД:' : 'CD:'}
-                          </span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={cdInputStr}
-                            placeholder="0"
-                            onChange={(e) => {
-                              let raw = e.target.value.replace(/[^0-9.,]/g, '');
-                              setCdInputStr(raw);
-                              const parsed = parseFloat(raw.replace(',', '.'));
-                              if (!isNaN(parsed)) {
-                                handleUpdateCurrentStep({
-                                  skillCooldownSeconds: Math.min(300, Math.max(0, parsed)),
-                                });
-                              }
-                            }}
-                            className={`w-9 bg-transparent text-center font-mono font-bold text-xs outline-none ${
-                              isCdEmptyOrZero ? 'text-white font-extrabold placeholder:text-white/70' : 'text-zinc-950 dark:text-white'
-                            }`}
-                          />
-                          <span className={`text-[10px] font-mono ${isCdEmptyOrZero ? 'text-white font-bold' : 'text-zinc-400'}`}>
-                            {isRu ? 'с' : 's'}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Mode toggle */}
-                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-transparent border border-transparent hover:border-black/10 dark:hover:border-white/[0.08]">
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateCurrentStep({ independent: false })}
-                      className={`py-1.5 px-2 rounded-md text-[10px] font-mono font-medium transition cursor-pointer flex items-center justify-center gap-1 ${
-                        !draftStep.independent
-                          ? 'text-zinc-950 dark:text-white font-semibold underline underline-offset-4'
-                          : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-                      }`}
-                    >
-                      <span>{isRu ? 'По очереди' : 'Sequential'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateCurrentStep({ independent: true })}
-                      className={`py-1.5 px-2 rounded-md text-[10px] font-mono font-medium transition cursor-pointer flex items-center justify-center gap-1 ${
-                        draftStep.independent
-                          ? 'text-zinc-950 dark:text-white font-semibold underline underline-offset-4'
-                          : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
-                      }`}
-                    >
-                      <Zap className="w-3 h-3 text-zinc-500 dark:text-zinc-400" />
-                      <span>{isRu ? 'По готовности' : 'ASAP'}</span>
-                    </button>
-                  </div>
-
-                  {/* Cast Time functionality placed under "По очереди / По готовности" */}
-                  <div className="flex flex-col gap-1.5 pt-1.5 border-t border-black/5 dark:border-white/5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono text-zinc-600 dark:text-zinc-300 font-medium">
-                        {isRu ? 'Время каста:' : 'Cast Time:'}
-                      </span>
-                      <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-transparent border border-black/15 dark:border-white/10 hover:border-black/30 dark:hover:border-white/20 focus-within:border-zinc-950 dark:focus-within:border-white">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={castInputStr}
-                          onChange={(e) => {
-                            let raw = e.target.value.replace(/[^0-9.,]/g, '');
-                            setCastInputStr(raw);
-                            const parsed = parseFloat(raw.replace(',', '.'));
-                            if (!isNaN(parsed)) {
-                              handleUpdateCurrentStep({
-                                castTimeSeconds: Math.min(MAX_CAST_SECONDS, Math.max(0, parsed)),
-                              });
-                            }
-                          }}
-                          className="w-8 bg-transparent text-center font-mono font-bold text-xs text-zinc-950 dark:text-white outline-none"
-                        />
-                        <span className="text-[10px] font-mono text-zinc-500">{isRu ? 'с' : 's'}</span>
-                      </div>
-                    </div>
-
-                    {/* Cast presets */}
-                    <div className="grid grid-cols-6 gap-1">
-                      {[0, 1, 1.5, 2, 2.5, 3].map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => {
-                            setCastInputStr(String(s));
-                            handleUpdateCurrentStep({ castTimeSeconds: s });
-                          }}
-                          className={`h-6 rounded text-[10px] font-mono transition cursor-pointer border flex items-center justify-center ${
-                            draftStep.castTimeSeconds === s
-                              ? 'text-zinc-950 dark:text-white font-bold underline underline-offset-2 border-transparent'
-                              : 'border-transparent text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
-                          }`}
-                        >
-                          {s}s
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Bottom Actions Bar */}
-            <div className="flex items-center justify-between pt-2 border-t border-black/10 dark:border-white/10">
-              <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500">
-                <Check className="w-3.5 h-3.5 text-zinc-400" />
-                <span>{isRu ? 'Все параметры сохраняются автоматически' : 'All settings save automatically'}</span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* Empty / Idle State when no slot is active */
-          <div className="py-6 flex flex-col items-center justify-center gap-2 text-center text-zinc-500 font-mono">
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 font-medium">
-              {isRu
-                ? 'Кликните по любому слоту умения выше, чтобы настроить клавишу, тайминги и условия'
-                : 'Click any spell slot above to configure keybind, timings, and trigger conditions'}
-            </p>
-            {(regularSteps[0] || currentChain.steps[0]) && (
-              <button
-                type="button"
-                onClick={() =>
-                  setEditingStep({
-                    chainId: currentChain.id,
-                    stepId: (regularSteps[0] || currentChain.steps[0]).id,
-                  })
+        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
+        {((selectedTarget?.section === 'mana' && selectedManaItem) ||
+          tourPreviewSection === 'mana') && (
+          <div
+            data-tour="rotation-mana-editor"
+            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={
+                  selectedTarget?.section === 'mana' && selectedManaItem
+                    ? selectedManaItem.key
+                    : '—'
                 }
-                className="mt-1 px-3 py-1 text-[11px] font-mono rounded border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors"
-              >
-                {isRu ? 'Настроить слот #1' : 'Configure slot #1'}
-              </button>
-            )}
+                onChange={(k) => {
+                  if (selectedTarget?.section === 'mana') {
+                    handleUpdateMana(selectedTarget.index, { key: k });
+                  }
+                }}
+                isCapturing={selectedTarget?.section === 'mana' ? isEditorKeyCapturing : false}
+                setIsCapturing={(v) => {
+                  if (selectedTarget?.section === 'mana') setIsEditorKeyCapturing(v);
+                }}
+                isRu={isRu}
+              />
+
+              <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
+
+              <InlinePercentInput
+                label={isRu ? 'МП ниже:' : 'MP below:'}
+                value={selectedTarget?.section === 'mana' && selectedManaItem ? manaMpStr : '40'}
+                placeholder="40"
+                onChange={(raw) => {
+                  if (selectedTarget?.section !== 'mana') return;
+                  setManaMpStr(raw);
+                  const val = parseInt(raw, 10);
+                  if (!isNaN(val) && val >= 1 && val <= 100) {
+                    handleUpdateMana(selectedTarget.index, { mpBelowPercent: val });
+                  }
+                }}
+                onBlur={() => {
+                  if (selectedTarget?.section !== 'mana') return;
+                  const val = parseInt(manaMpStr, 10);
+                  const clamped = !isNaN(val) ? Math.min(100, Math.max(1, val)) : 40;
+                  setManaMpStr(String(clamped));
+                  handleUpdateMana(selectedTarget.index, { mpBelowPercent: clamped });
+                }}
+              />
+
+              <span className="hidden sm:inline-block h-4 w-px bg-black/10 dark:bg-white/10" />
+
+              <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
+                {(
+                  [
+                    { id: 'skill', labelRu: 'Скил', labelEn: 'Skill' },
+                    { id: 'potion', labelRu: 'Зелье', labelEn: 'Potion' },
+                    { id: 'drink', labelRu: 'Вода (вне боя)', labelEn: 'Drink (OOC)' },
+                  ] as const
+                ).map(({ id, labelRu, labelEn }) => {
+                  const activeKind =
+                    selectedTarget?.section === 'mana' && selectedManaItem
+                      ? selectedManaItem.manaKind
+                      : 'skill';
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        if (selectedTarget?.section === 'mana') {
+                          handleUpdateMana(selectedTarget.index, { manaKind: id });
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                        activeKind === id
+                          ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
+                          : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
+                      }`}
+                    >
+                      {isRu ? labelRu : labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                setTourPreviewSection(null);
+              }}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         )}
+      </section>
+
+      {/* =====================================================================
+          4. ФЛАСКИ / FLASKS
+          ===================================================================== */}
+      <section data-tour="rotation-flasks" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex items-center gap-2 min-w-0">
+            <FlaskRound
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Фласки' : 'Flasks'}
+            </span>
+          </div>
+          {renderResetButton(handleResetFlasks, flasks.length === 0)}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {flasks.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'flasks' && selectedTarget.index === idx;
+            const isDragged = dragState?.section === 'flasks' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'flasks' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+
+            return (
+              <div
+                key={`flask_${idx}_${item.key}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'flasks', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'flasks') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'flasks' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'flasks', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'flasks' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'flasks' && dragState.fromIdx !== idx) {
+                    handleReorderFlasks(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'flasks', index: idx })}
+                className={tileClass(isSelected, isDragged, isDragTarget)}
+                title={isRu ? `Фласка #${idx + 1}` : `Flask #${idx + 1}`}
+              >
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteFlask(idx, e)}
+                  title={isRu ? 'Удалить' : 'Delete'}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                >
+                  ✕
+                </button>
+
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
+                </div>
+              </div>
+            );
+          })}
+
+          {renderAddButton('flasks', handleAddFlask, 'Добавить фласку', 'Add flask')}
+        </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor (Key only) */}
+        {selectedTarget?.section === 'flasks' && selectedFlaskItem && (
+          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={selectedFlaskItem.key}
+                onChange={(k) => handleUpdateFlask(selectedTarget.index, { key: k })}
+                isCapturing={isEditorKeyCapturing}
+                setIsCapturing={setIsEditorKeyCapturing}
+                isRu={isRu}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedTarget(null)}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* =====================================================================
+          5. БАФЫ НА СЕБЯ / SELF BUFFS
+          ===================================================================== */}
+      <section data-tour="rotation-buffs" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex items-center gap-2 min-w-0">
+            <Shield
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Бафы на себя' : 'Self Buffs'}
+            </span>
+          </div>
+          {renderResetButton(handleResetBuffs, buffs.length === 0)}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {buffs.map((item, idx) => {
+            const isSelected = selectedTarget?.section === 'buffs' && selectedTarget.index === idx;
+            const isDragged = dragState?.section === 'buffs' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'buffs' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+
+            return (
+              <div
+                key={`buff_${idx}_${item.key}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'buffs', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'buffs') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'buffs' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'buffs', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'buffs' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'buffs' && dragState.fromIdx !== idx) {
+                    handleReorderBuffs(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'buffs', index: idx })}
+                className={tileClass(isSelected, isDragged, isDragTarget)}
+                title={isRu ? `Баф #${idx + 1}` : `Buff #${idx + 1}`}
+              >
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteBuff(idx, e)}
+                  title={isRu ? 'Удалить' : 'Delete'}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                >
+                  ✕
+                </button>
+
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
+                </div>
+              </div>
+            );
+          })}
+
+          {renderAddButton('buffs', handleAddBuff, 'Добавить баф', 'Add self buff')}
+        </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
+        {selectedTarget?.section === 'buffs' && selectedBuffItem && (
+          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={selectedBuffItem.key}
+                onChange={(k) => handleUpdateBuff(selectedTarget.index, { key: k })}
+                isCapturing={isEditorKeyCapturing}
+                setIsCapturing={setIsEditorKeyCapturing}
+                isRu={isRu}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedTarget(null)}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* =====================================================================
+          6. ДЕБАФЫ / DEBUFFS
+          ===================================================================== */}
+      <section data-tour="rotation-debuffs" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <Skull
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Дебафы' : 'Debuffs'}
+            </span>
+            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+              —{' '}
+              {isRu
+                ? 'вешаются в начале боя по порядку и снова, когда спали'
+                : 'applied in order at combat start and refreshed when expired'}
+            </span>
+          </div>
+          {renderResetButton(handleResetDebuffs, debuffs.length === 0)}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {debuffs.map((item, idx) => {
+            const isSelected =
+              selectedTarget?.section === 'debuffs' && selectedTarget.index === idx;
+            const isDragged = dragState?.section === 'debuffs' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'debuffs' &&
+              dragOver.idx === idx &&
+              dragState?.fromIdx !== idx;
+
+            return (
+              <div
+                key={`debuff_${idx}_${item.key}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragState({ section: 'debuffs', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'debuffs') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'debuffs' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'debuffs', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'debuffs' && dragOver.idx === idx) setDragOver(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'debuffs' && dragState.fromIdx !== idx) {
+                    handleReorderDebuffs(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => setSelectedTarget({ section: 'debuffs', index: idx })}
+                className={tileClass(isSelected, isDragged, isDragTarget)}
+                title={isRu ? `Дебаф #${idx + 1}` : `Debuff #${idx + 1}`}
+              >
+                <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
+                  {idx + 1}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleDeleteDebuff(idx, e)}
+                  title={isRu ? 'Удалить' : 'Delete'}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                >
+                  ✕
+                </button>
+
+                <div
+                  className={`w-full text-center font-mono font-bold text-xs tracking-wide pointer-events-none ${
+                    item.key ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
+                </div>
+              </div>
+            );
+          })}
+
+          {renderAddButton('debuffs', handleAddDebuff, 'Добавить дебаф', 'Add debuff')}
+        </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
+        {selectedTarget?.section === 'debuffs' && selectedDebuffItem && (
+          <div className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InlineKeyControl
+                value={selectedDebuffItem.key}
+                onChange={(k) => handleUpdateDebuff(selectedTarget.index, { key: k })}
+                isCapturing={isEditorKeyCapturing}
+                setIsCapturing={setIsEditorKeyCapturing}
+                isRu={isRu}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedTarget(null)}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Bottom caption explaining cast times & cooldowns */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10 dark:border-white/[0.08] text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center gap-1.5">
+          <Info className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
+          <span>
+            {isRu
+              ? 'время каста и откаты бот узнаёт из игры (слоты 1–12 основной панели)'
+              : 'bot reads cast times and cooldowns from the game (action bar slots 1–12)'}
+          </span>
+        </div>
+        <span className="hidden md:inline text-[10px] text-zinc-400 dark:text-zinc-500">
+          {isRu
+            ? 'Клик — редактировать • Перетаскивание — порядок'
+            : 'Click to edit • Drag to reorder'}
+        </span>
       </div>
     </div>
   );
