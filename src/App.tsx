@@ -83,6 +83,34 @@ const normalizeGcdSeconds = (val: unknown): number => {
   return Math.round(clampNumber(num, 0.5, 2.0) * 10) / 10;
 };
 
+const normalizeFormBinds = (
+  rawFormBinds: unknown,
+  legacyTravelFormKey?: unknown
+): Array<{ key: string; kind: 'travel' | 'combat' }> => {
+  if (Array.isArray(rawFormBinds)) {
+    const result: Array<{ key: string; kind: 'travel' | 'combat' }> = [];
+    const usedKinds = new Set<'travel' | 'combat'>();
+    for (const item of rawFormBinds) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const key = typeof rec.key === 'string' ? rec.key.trim().toUpperCase() : '';
+      if (!key) continue;
+      const kind: 'travel' | 'combat' = rec.kind === 'combat' ? 'combat' : 'travel';
+      if (usedKinds.has(kind)) continue;
+      usedKinds.add(kind);
+      result.push({ key, kind });
+    }
+    return result;
+  }
+  if (typeof legacyTravelFormKey === 'string') {
+    const legacyKey = legacyTravelFormKey.trim().toUpperCase();
+    if (legacyKey) {
+      return [{ key: legacyKey, kind: 'travel' }];
+    }
+  }
+  return [];
+};
+
 function normalizeHealSteps(raw: unknown): HealStep[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -382,7 +410,7 @@ export const App: React.FC = () => {
     let gatherHerbs = true;
     let gatherOre = true;
     let gcdSeconds = 1.5;
-    let travelFormKey = '';
+    let formBinds: Array<{ key: string; kind: 'travel' | 'combat' }> = [];
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -414,9 +442,7 @@ export const App: React.FC = () => {
         if (parsed.gcdSeconds !== undefined) {
           gcdSeconds = normalizeGcdSeconds(parsed.gcdSeconds);
         }
-        if (typeof parsed.travelFormKey === 'string') {
-          travelFormKey = parsed.travelFormKey.trim().toUpperCase();
-        }
+        formBinds = normalizeFormBinds(parsed.formBinds, parsed.travelFormKey);
       } catch (e) {}
     }
     return {
@@ -436,7 +462,7 @@ export const App: React.FC = () => {
       gatherHerbs,
       gatherOre,
       gcdSeconds,
-      travelFormKey,
+      formBinds,
     };
   });
 
@@ -609,10 +635,13 @@ export const App: React.FC = () => {
       const effectiveDebuffs = customExtras?.debuffs ?? debuffs;
 
       const mainChain = customChains[0] || { steps: [] };
+      const { travelFormKey: _dropRawTravelFormKey, ...cleanRawLoadedSettings } =
+        rawLoadedSettingsRef.current;
+      const { travelFormKey: _dropCustomTravelFormKey, ...cleanCustomSettings } = customSettings;
       const configObj = {
         settings: {
-          ...rawLoadedSettingsRef.current,
-          ...customSettings,
+          ...cleanRawLoadedSettings,
+          ...cleanCustomSettings,
           previousTargetKey: customSettings.previousTargetKey || 'H',
           mode: 'gather',
           minimapZoomInKey: customSettings.minimapZoomInKey || 'PAGEUP',
@@ -629,10 +658,7 @@ export const App: React.FC = () => {
           gatherHerbs: customSettings.gatherHerbs !== false,
           gatherOre: customSettings.gatherOre !== false,
           gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
-          travelFormKey:
-            typeof customSettings.travelFormKey === 'string'
-              ? customSettings.travelFormKey.trim().toUpperCase()
-              : '',
+          formBinds: normalizeFormBinds(customSettings.formBinds),
         },
         chains: [
           {
@@ -816,49 +842,51 @@ export const App: React.FC = () => {
             // Restore AppSettings
             if (parsed.settings) {
               didHydrateState = true;
-              rawLoadedSettingsRef.current = { ...parsed.settings };
-              setSettings((prev) => ({
-                ...prev,
-                previousTargetKey: parsed.settings.previousTargetKey ?? prev.previousTargetKey,
-                mode: 'gather',
-                minimapZoomInKey: parsed.settings.minimapZoomInKey ?? prev.minimapZoomInKey,
-                minimapZoomOutKey: parsed.settings.minimapZoomOutKey ?? prev.minimapZoomOutKey,
-                startStopKey: parsed.settings.startStopKey ?? prev.startStopKey,
-                interactKey: parsed.settings.interactKey ?? prev.interactKey,
-                clearTargetKey: (() => {
-                  const raw = parsed.settings.clearTargetKey ?? prev.clearTargetKey;
-                  const activeLang = localStorage.getItem('wowbot_lang') === 'en' ? 'en' : 'ru';
-                  if (activeLang === 'en' && (raw === 'Э' || raw === 'э')) return "'";
-                  if (activeLang === 'ru' && raw === "'") return 'Э';
-                  return raw;
-                })(),
-                pauseKey: parsed.settings.pauseKey ?? prev.pauseKey,
-                herbSearchKey: parsed.settings.herbSearchKey ?? prev.herbSearchKey,
-                oreSearchKey: parsed.settings.oreSearchKey ?? prev.oreSearchKey,
-                autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 30),
-                auctionHouseId: parsed.settings.auctionHouseId !== undefined ? (parsed.settings.auctionHouseId != null ? Number(parsed.settings.auctionHouseId) : null) : (prev.auctionHouseId ?? null),
-                lootMinValue: parsed.settings.lootMinValue !== undefined ? (parsed.settings.lootMinValue != null ? Number(parsed.settings.lootMinValue) : null) : (prev.lootMinValue ?? null),
-                gatherHerbs: (() => {
-                  const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
-                  const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
-                  return !h && !o ? true : h;
-                })(),
-                gatherOre: (() => {
-                  const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
-                  const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
-                  return !h && !o ? true : o;
-                })(),
-                gcdSeconds:
-                  parsed.settings.gcdSeconds !== undefined
-                    ? normalizeGcdSeconds(parsed.settings.gcdSeconds)
-                    : normalizeGcdSeconds(prev.gcdSeconds),
-                travelFormKey:
-                  parsed.settings.travelFormKey !== undefined
-                    ? typeof parsed.settings.travelFormKey === 'string'
-                      ? parsed.settings.travelFormKey.trim().toUpperCase()
-                      : ''
-                    : prev.travelFormKey ?? '',
-              }));
+              const { travelFormKey: _dropLoadedTravelFormKey, ...cleanLoadedRaw } = parsed.settings;
+              rawLoadedSettingsRef.current = { ...cleanLoadedRaw };
+              setSettings((prev) => {
+                const { travelFormKey: _dropPrevTravelFormKey, ...cleanPrev } = prev;
+                return {
+                  ...cleanPrev,
+                  previousTargetKey: parsed.settings.previousTargetKey ?? prev.previousTargetKey,
+                  mode: 'gather',
+                  minimapZoomInKey: parsed.settings.minimapZoomInKey ?? prev.minimapZoomInKey,
+                  minimapZoomOutKey: parsed.settings.minimapZoomOutKey ?? prev.minimapZoomOutKey,
+                  startStopKey: parsed.settings.startStopKey ?? prev.startStopKey,
+                  interactKey: parsed.settings.interactKey ?? prev.interactKey,
+                  clearTargetKey: (() => {
+                    const raw = parsed.settings.clearTargetKey ?? prev.clearTargetKey;
+                    const activeLang = localStorage.getItem('wowbot_lang') === 'en' ? 'en' : 'ru';
+                    if (activeLang === 'en' && (raw === 'Э' || raw === 'э')) return "'";
+                    if (activeLang === 'ru' && raw === "'") return 'Э';
+                    return raw;
+                  })(),
+                  pauseKey: parsed.settings.pauseKey ?? prev.pauseKey,
+                  herbSearchKey: parsed.settings.herbSearchKey ?? prev.herbSearchKey,
+                  oreSearchKey: parsed.settings.oreSearchKey ?? prev.oreSearchKey,
+                  autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 30),
+                  auctionHouseId: parsed.settings.auctionHouseId !== undefined ? (parsed.settings.auctionHouseId != null ? Number(parsed.settings.auctionHouseId) : null) : (prev.auctionHouseId ?? null),
+                  lootMinValue: parsed.settings.lootMinValue !== undefined ? (parsed.settings.lootMinValue != null ? Number(parsed.settings.lootMinValue) : null) : (prev.lootMinValue ?? null),
+                  gatherHerbs: (() => {
+                    const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
+                    const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
+                    return !h && !o ? true : h;
+                  })(),
+                  gatherOre: (() => {
+                    const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);
+                    const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
+                    return !h && !o ? true : o;
+                  })(),
+                  gcdSeconds:
+                    parsed.settings.gcdSeconds !== undefined
+                      ? normalizeGcdSeconds(parsed.settings.gcdSeconds)
+                      : normalizeGcdSeconds(prev.gcdSeconds),
+                  formBinds:
+                    parsed.settings.formBinds !== undefined || parsed.settings.travelFormKey !== undefined
+                      ? normalizeFormBinds(parsed.settings.formBinds, parsed.settings.travelFormKey)
+                      : prev.formBinds ?? [],
+                };
+              });
             }
 
             // Restore ComboChains & top-level heals/mana/flasks/buffs/debuffs (with legacy migration)
@@ -2215,9 +2243,10 @@ export const App: React.FC = () => {
                     setSettings(nextSettings);
                     saveCurrentConfigToBackend(chains, nextSettings, scheduleSettings);
                   }}
-                  travelFormKey={settings.travelFormKey ?? ''}
-                  onTravelFormKeyChange={(newKey) => {
-                    const nextSettings: AppSettings = { ...settings, travelFormKey: newKey };
+                  formBinds={settings.formBinds ?? []}
+                  onFormBindsChange={(newFormBinds) => {
+                    const { travelFormKey: _dropTravelFormKey, ...cleanSettings } = settings;
+                    const nextSettings: AppSettings = { ...cleanSettings, formBinds: newFormBinds };
                     setSettings(nextSettings);
                     saveCurrentConfigToBackend(chains, nextSettings, scheduleSettings);
                   }}

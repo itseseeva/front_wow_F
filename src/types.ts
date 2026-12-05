@@ -35,6 +35,7 @@ export interface AppSettings {
   gatherOre?: boolean;
   gcdSeconds?: number;
   travelFormKey?: string;
+  formBinds?: Array<{ key: string; kind: 'travel' | 'combat' }>;
 }
 
 export interface HealStep {

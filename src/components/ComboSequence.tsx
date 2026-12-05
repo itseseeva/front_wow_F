@@ -31,8 +31,8 @@ interface Props {
   onDebuffsChange: (debuffs: DebuffStep[]) => void;
   gcdSeconds?: number;
   onGcdSecondsChange?: (seconds: number) => void;
-  travelFormKey?: string;
-  onTravelFormKeyChange?: (key: string) => void;
+  formBinds?: Array<{ key: string; kind: 'travel' | 'combat' }>;
+  onFormBindsChange?: (binds: Array<{ key: string; kind: 'travel' | 'combat' }>) => void;
   activeCasting?: { chainId: string; stepId: string } | null;
   isBotRunning?: boolean;
   onToast?: (message: string) => void;
@@ -261,13 +261,12 @@ export const ComboSequence: React.FC<Props> = ({
   onDebuffsChange,
   gcdSeconds = 1.5,
   onGcdSecondsChange,
-  travelFormKey = '',
-  onTravelFormKeyChange,
+  formBinds = [],
+  onFormBindsChange,
   activeCasting = null,
   language = 'ru',
 }) => {
   const isRu = language === 'ru';
-  const normalizedTravelFormKey = (travelFormKey || '').trim().toUpperCase();
 
   const currentChain = chains[0] || {
     id: 'chain_1',
@@ -368,6 +367,10 @@ export const ComboSequence: React.FC<Props> = ({
       setSelectedTarget(buffs.length > 0 ? { section: 'buffs', index: buffs.length - 1 } : null);
     } else if (selectedTarget.section === 'debuffs' && selectedTarget.index >= debuffs.length) {
       setSelectedTarget(debuffs.length > 0 ? { section: 'debuffs', index: debuffs.length - 1 } : null);
+    } else if (selectedTarget.section === 'travelForm' && selectedTarget.index >= formBinds.length) {
+      setSelectedTarget(
+        formBinds.length > 0 ? { section: 'travelForm', index: formBinds.length - 1 } : null
+      );
     }
   }, [
     selectedTarget,
@@ -377,6 +380,7 @@ export const ComboSequence: React.FC<Props> = ({
     flasks.length,
     buffs.length,
     debuffs.length,
+    formBinds.length,
   ]);
 
   // Sync string buffers when selection changes
@@ -448,7 +452,7 @@ export const ComboSequence: React.FC<Props> = ({
       setCapturingTarget(null);
     } else if (capturingTarget.section === 'debuffs' && capturingTarget.index >= debuffs.length) {
       setCapturingTarget(null);
-    } else if (capturingTarget.section === 'travelForm' && !normalizedTravelFormKey) {
+    } else if (capturingTarget.section === 'travelForm' && capturingTarget.index >= formBinds.length) {
       setCapturingTarget(null);
     }
   }, [
@@ -459,12 +463,12 @@ export const ComboSequence: React.FC<Props> = ({
     flasks.length,
     buffs.length,
     debuffs.length,
-    normalizedTravelFormKey,
+    formBinds.length,
   ]);
 
   // ---------- Generic selection sync for array sections ----------
   const syncSelectionAfterReorder = (
-    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs',
+    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs' | 'travelForm',
     fromIdx: number,
     toIdx: number
   ) => {
@@ -482,7 +486,7 @@ export const ComboSequence: React.FC<Props> = ({
   };
 
   const syncSelectionAfterDelete = (
-    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs',
+    sec: 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs' | 'travelForm',
     delIdx: number
   ) => {
     if (selectedTarget?.section !== sec) return;
@@ -839,24 +843,81 @@ export const ComboSequence: React.FC<Props> = ({
     if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
   };
 
-  // ---------- 7. TRAVEL FORM handlers ----------
-  const handleSetTravelFormKey = (key: string) => {
-    soundFx.playClick();
-    onTravelFormKeyChange?.(key.trim().toUpperCase());
+  // ---------- 7. TRAVEL / COMBAT FORM handlers ----------
+  const handleAddFormBind = (key: string) => {
+    const normalizedKey = key.trim().toUpperCase();
     setAddingSection(null);
     setCapturingTarget(null);
-    setSelectedTarget(null);
+    if (!normalizedKey) return;
+    const hasTravel = formBinds.some((fb) => fb.kind === 'travel');
+    const hasCombat = formBinds.some((fb) => fb.kind === 'combat');
+    if (hasTravel && hasCombat) return;
+    soundFx.playClick();
+    const nextKind: 'travel' | 'combat' = hasTravel ? 'combat' : 'travel';
+    const next = [...formBinds, { key: normalizedKey, kind: nextKind }];
+    onFormBindsChange?.(next);
+    setSelectedTarget({ section: 'travelForm', index: next.length - 1 });
   };
 
-  const handleResetTravelForm = () => {
+  const handleUpdateFormBind = (
+    idx: number,
+    patch: Partial<{ key: string; kind: 'travel' | 'combat' }>
+  ) => {
+    if (patch.kind !== undefined) {
+      const duplicateKind = formBinds.some((fb, i) => i !== idx && fb.kind === patch.kind);
+      if (duplicateKind) return;
+    }
+    if (patch.key !== undefined && !patch.key.trim()) {
+      handleDeleteFormBind(idx);
+      return;
+    }
+    onFormBindsChange?.(
+      formBinds.map((item, i) =>
+        i === idx
+          ? {
+              ...item,
+              ...patch,
+              key: patch.key !== undefined ? patch.key.trim().toUpperCase() : item.key,
+            }
+          : item
+      )
+    );
+  };
+
+  const handleReorderFormBinds = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= formBinds.length ||
+      toIdx >= formBinds.length
+    ) {
+      return;
+    }
     soundFx.playClick();
-    onTravelFormKeyChange?.('');
+    const next = [...formBinds];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onFormBindsChange?.(next);
+    syncSelectionAfterReorder('travelForm', fromIdx, toIdx);
+  };
+
+  const handleDeleteFormBind = (idx: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    soundFx.playClick();
+    onFormBindsChange?.(formBinds.filter((_, i) => i !== idx));
+    syncSelectionAfterDelete('travelForm', idx);
+  };
+
+  const handleResetFormBinds = () => {
+    soundFx.playClick();
+    onFormBindsChange?.([]);
     setAddingSection(null);
     setCapturingTarget(null);
     if (selectedTarget?.section === 'travelForm') setSelectedTarget(null);
   };
 
-  // Active item lookups (Heals, Mana, and Debuffs have extra settings beyond the key)
+  // Active item lookups (Heals, Mana, Debuffs, and Travel/Combat Forms have extra settings beyond the key)
   const selectedHealItem =
     selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
 
@@ -865,6 +926,9 @@ export const ComboSequence: React.FC<Props> = ({
 
   const selectedDebuffItem =
     selectedTarget?.section === 'debuffs' ? debuffs[selectedTarget.index] || null : null;
+
+  const selectedFormBindItem =
+    selectedTarget?.section === 'travelForm' ? formBinds[selectedTarget.index] || null : null;
 
   // Direct keyboard listener when a bind tile is blinking & waiting for a key
   useEffect(() => {
@@ -916,7 +980,7 @@ export const ComboSequence: React.FC<Props> = ({
       } else if (capturingTarget.section === 'debuffs') {
         handleUpdateDebuff(capturingTarget.index, { key: nextKey });
       } else if (capturingTarget.section === 'travelForm') {
-        onTravelFormKeyChange?.(nextKey);
+        handleUpdateFormBind(capturingTarget.index, { key: nextKey });
       }
 
       soundFx.playClick();
@@ -925,7 +989,7 @@ export const ComboSequence: React.FC<Props> = ({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [capturingTarget, chains, heals, mana, flasks, buffs, debuffs, onTravelFormKeyChange]);
+  }, [capturingTarget, chains, heals, mana, flasks, buffs, debuffs, formBinds, onFormBindsChange]);
 
   const handleTileClick = (target: NonNullable<SelectedTarget>) => {
     setAddingSection(null);
@@ -941,11 +1005,12 @@ export const ComboSequence: React.FC<Props> = ({
       document.activeElement.blur();
     }
 
-    // Open inline settings editor for sections with extra parameters (Heals, Mana, Debuffs)
+    // Open inline settings editor for sections with extra parameters (Heals, Mana, Debuffs, Travel/Combat Form)
     if (
       target.section === 'heals' ||
       target.section === 'mana' ||
-      target.section === 'debuffs'
+      target.section === 'debuffs' ||
+      target.section === 'travelForm'
     ) {
       setSelectedTarget(target);
     } else {
@@ -2138,7 +2203,7 @@ export const ComboSequence: React.FC<Props> = ({
       </section>
 
       {/* =====================================================================
-          7. ПОХОДНАЯ ФОРМА / TRAVEL FORM
+          7. ПОХОДНАЯ / БОЕВАЯ ФОРМА / TRAVEL & COMBAT FORM
           ===================================================================== */}
       <section data-tour="rotation-travel-form" className={ghostSectionClass}>
         <div className={headerDividerClass}>
@@ -2149,68 +2214,197 @@ export const ComboSequence: React.FC<Props> = ({
               className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
             />
             <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
-              {isRu ? 'Походная форма' : 'Travel Form'}
+              {isRu ? 'Походная / боевая форма' : 'Travel / Combat Form'}
             </span>
             <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
               —{' '}
               {isRu
-                ? 'бот входит в форму на беге дальше 30 ярдов, выходит у руды и перед боем; пусто — бегает пешком'
-                : 'bot enters form when running over 30 yards, exits near nodes and before combat; empty — runs on foot'}
+                ? 'Походная — на беге дальше 30 ярдов. Боевая (например, сова) — в бою и у руды. Своя клавиша выводит из формы, клавиша другой формы переключает сразу'
+                : 'Travel — when running over 30 yards. Combat (e.g. Moonkin) — in combat and at nodes. Own key exits form, the other form key switches directly'}
             </span>
           </div>
-          {renderResetButton(handleResetTravelForm, !normalizedTravelFormKey)}
+          {renderResetButton(handleResetFormBinds, formBinds.length === 0)}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
-          {normalizedTravelFormKey ? (
-            (() => {
-              const isCapturing = capturingTarget?.section === 'travelForm';
-              return (
-                <div
-                  data-bind-tile="true"
-                  onClick={() => handleTileClick({ section: 'travelForm', index: 0 })}
-                  className={`${tileClass(false, isCapturing, false, false)} !cursor-pointer`}
-                  title={
-                    isCapturing
-                      ? isRu
-                        ? 'Нажмите новую клавишу (Esc — отмена)'
-                        : 'Press new key (Esc to cancel)'
-                      : isRu
-                      ? 'Походная форма • Клик — переназначить клавишу'
-                      : 'Travel Form • Click to rebind'
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleResetTravelForm();
-                    }}
-                    title={isRu ? 'Удалить' : 'Delete'}
-                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
-                  >
-                    ✕
-                  </button>
+          {formBinds.map((item, idx) => {
+            const isSelected =
+              selectedTarget?.section === 'travelForm' && selectedTarget.index === idx;
+            const isCapturing =
+              capturingTarget?.section === 'travelForm' && capturingTarget.index === idx;
+            const isDragged = dragState?.section === 'travelForm' && dragState.fromIdx === idx;
+            const isDragTarget =
+              dragOver?.section === 'travelForm' &&
+              dragOver.idx === idx &&
+              dragState?.fromIdx !== idx;
+            const kindLabel =
+              item.kind === 'combat'
+                ? isRu
+                  ? 'Боевая'
+                  : 'Combat'
+                : isRu
+                ? 'Поход.'
+                : 'Travel';
 
-                  <div
-                    className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
-                      normalizedTravelFormKey.length > 4 ? 'text-[10px]' : 'text-xs'
-                    } text-zinc-950 dark:text-white`}
-                  >
-                    {normalizedTravelFormKey}
-                  </div>
+            return (
+              <div
+                key={`form_${item.kind}_${idx}`}
+                data-bind-tile="true"
+                draggable={formBinds.length > 1}
+                onDragStart={(e) => {
+                  if (formBinds.length <= 1) return;
+                  setCapturingTarget(null);
+                  setDragState({ section: 'travelForm', fromIdx: idx });
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  if (dragState?.section !== 'travelForm') return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOver?.section !== 'travelForm' || dragOver.idx !== idx) {
+                    setDragOver({ section: 'travelForm', idx });
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOver?.section === 'travelForm' && dragOver.idx === idx) {
+                    setDragOver(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragState?.section === 'travelForm' && dragState.fromIdx !== idx) {
+                    handleReorderFormBinds(dragState.fromIdx, idx);
+                  }
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragState(null);
+                  setDragOver(null);
+                }}
+                onClick={() => handleTileClick({ section: 'travelForm', index: idx })}
+                className={tileClass(isSelected, isCapturing, isDragged, isDragTarget)}
+                title={
+                  isCapturing
+                    ? isRu
+                      ? 'Нажмите новую клавишу (Esc — отмена)'
+                      : 'Press new key (Esc to cancel)'
+                    : isRu
+                    ? `${item.kind === 'combat' ? 'Боевая форма' : 'Походная форма'} • Клик — переназначить клавишу и вид`
+                    : `${item.kind === 'combat' ? 'Combat form' : 'Travel form'} • Click to rebind & edit kind`
+                }
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    setCapturingTarget(null);
+                    handleDeleteFormBind(idx, e);
+                  }}
+                  title={isRu ? 'Удалить' : 'Delete'}
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                >
+                  ✕
+                </button>
+
+                <div
+                  className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                    item.key && item.key.length > 4 ? 'text-[10px]' : 'text-xs'
+                  } ${
+                    item.key
+                      ? 'text-zinc-950 dark:text-white'
+                      : 'text-zinc-400 dark:text-zinc-600'
+                  }`}
+                >
+                  {item.key || '—'}
                 </div>
-              );
-            })()
-          ) : (
+
+                <span className="absolute bottom-0.5 right-1 text-[7px] font-mono font-medium leading-none text-zinc-500 dark:text-zinc-400 pointer-events-none">
+                  {kindLabel}
+                </span>
+              </div>
+            );
+          })}
+
+          {formBinds.length < 2 &&
             renderAddButton(
               'travelForm',
-              handleSetTravelFormKey,
-              'Назначить клавишу походной формы',
-              'Assign travel form key'
-            )
-          )}
+              handleAddFormBind,
+              'Добавить форму',
+              'Add form bind'
+            )}
         </div>
+
+        {/* Ultra-Minimalist Single-Line Horizontal Editor for Travel / Combat Form */}
+        {selectedTarget?.section === 'travelForm' && selectedFormBindItem && (
+          <div
+            data-tour="rotation-travel-form-editor"
+            onMouseDown={() => setCapturingTarget(null)}
+            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
+                {(
+                  [
+                    {
+                      kind: 'travel' as const,
+                      label: isRu ? 'Походная' : 'Travel',
+                    },
+                    {
+                      kind: 'combat' as const,
+                      label: isRu ? 'Боевая' : 'Combat',
+                    },
+                  ] as const
+                ).map(({ kind, label }) => {
+                  const isActive = selectedFormBindItem.kind === kind;
+                  const takenByOther = formBinds.some(
+                    (fb, i) => i !== selectedTarget.index && fb.kind === kind
+                  );
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      disabled={takenByOther}
+                      onClick={() => {
+                        if (takenByOther) return;
+                        soundFx.playClick();
+                        handleUpdateFormBind(selectedTarget.index, { kind });
+                      }}
+                      title={
+                        takenByOther
+                          ? isRu
+                            ? 'Плитка этого вида уже добавлена'
+                            : 'A bind of this kind already exists'
+                          : undefined
+                      }
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono transition ${
+                        isActive
+                          ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold cursor-pointer'
+                          : takenByOther
+                          ? 'text-zinc-400 dark:text-zinc-600 opacity-45 cursor-not-allowed'
+                          : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white cursor-pointer'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                setCapturingTarget(null);
+              }}
+              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+              title={isRu ? 'Свернуть' : 'Close'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );
