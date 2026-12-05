@@ -382,6 +382,7 @@ export const App: React.FC = () => {
     let gatherHerbs = true;
     let gatherOre = true;
     let gcdSeconds = 1.5;
+    let travelFormKey = '';
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -413,6 +414,9 @@ export const App: React.FC = () => {
         if (parsed.gcdSeconds !== undefined) {
           gcdSeconds = normalizeGcdSeconds(parsed.gcdSeconds);
         }
+        if (typeof parsed.travelFormKey === 'string') {
+          travelFormKey = parsed.travelFormKey.trim().toUpperCase();
+        }
       } catch (e) {}
     }
     return {
@@ -432,6 +436,7 @@ export const App: React.FC = () => {
       gatherHerbs,
       gatherOre,
       gcdSeconds,
+      travelFormKey,
     };
   });
 
@@ -624,6 +629,10 @@ export const App: React.FC = () => {
           gatherHerbs: customSettings.gatherHerbs !== false,
           gatherOre: customSettings.gatherOre !== false,
           gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
+          travelFormKey:
+            typeof customSettings.travelFormKey === 'string'
+              ? customSettings.travelFormKey.trim().toUpperCase()
+              : '',
         },
         chains: [
           {
@@ -843,6 +852,12 @@ export const App: React.FC = () => {
                   parsed.settings.gcdSeconds !== undefined
                     ? normalizeGcdSeconds(parsed.settings.gcdSeconds)
                     : normalizeGcdSeconds(prev.gcdSeconds),
+                travelFormKey:
+                  parsed.settings.travelFormKey !== undefined
+                    ? typeof parsed.settings.travelFormKey === 'string'
+                      ? parsed.settings.travelFormKey.trim().toUpperCase()
+                      : ''
+                    : prev.travelFormKey ?? '',
               }));
             }
 
@@ -2197,6 +2212,12 @@ export const App: React.FC = () => {
                   gcdSeconds={settings.gcdSeconds ?? 1.5}
                   onGcdSecondsChange={(newGcd) => {
                     const nextSettings: AppSettings = { ...settings, gcdSeconds: newGcd };
+                    setSettings(nextSettings);
+                    saveCurrentConfigToBackend(chains, nextSettings, scheduleSettings);
+                  }}
+                  travelFormKey={settings.travelFormKey ?? ''}
+                  onTravelFormKeyChange={(newKey) => {
+                    const nextSettings: AppSettings = { ...settings, travelFormKey: newKey };
                     setSettings(nextSettings);
                     saveCurrentConfigToBackend(chains, nextSettings, scheduleSettings);
                   }}

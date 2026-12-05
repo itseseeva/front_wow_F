@@ -11,6 +11,7 @@ import {
   Sword,
   Shield,
   Skull,
+  PawPrint,
 } from 'lucide-react';
 import { Language, Theme } from '../utils/i18n';
 import { soundFx } from '../utils/audio';
@@ -30,6 +31,8 @@ interface Props {
   onDebuffsChange: (debuffs: DebuffStep[]) => void;
   gcdSeconds?: number;
   onGcdSecondsChange?: (seconds: number) => void;
+  travelFormKey?: string;
+  onTravelFormKeyChange?: (key: string) => void;
   activeCasting?: { chainId: string; stepId: string } | null;
   isBotRunning?: boolean;
   onToast?: (message: string) => void;
@@ -38,7 +41,7 @@ interface Props {
   theme?: Theme;
 }
 
-type SectionId = 'combat' | 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs';
+type SectionId = 'combat' | 'heals' | 'mana' | 'flasks' | 'buffs' | 'debuffs' | 'travelForm';
 
 type SelectedTarget =
   | { section: 'combat'; stepId: string }
@@ -47,6 +50,7 @@ type SelectedTarget =
   | { section: 'flasks'; index: number }
   | { section: 'buffs'; index: number }
   | { section: 'debuffs'; index: number }
+  | { section: 'travelForm'; index: number }
   | null;
 
 // Extract clean physical game key name (with optional CTRL/SHIFT/ALT modifiers) from KeyboardEvent
@@ -257,10 +261,13 @@ export const ComboSequence: React.FC<Props> = ({
   onDebuffsChange,
   gcdSeconds = 1.5,
   onGcdSecondsChange,
+  travelFormKey = '',
+  onTravelFormKeyChange,
   activeCasting = null,
   language = 'ru',
 }) => {
   const isRu = language === 'ru';
+  const normalizedTravelFormKey = (travelFormKey || '').trim().toUpperCase();
 
   const currentChain = chains[0] || {
     id: 'chain_1',
@@ -441,6 +448,8 @@ export const ComboSequence: React.FC<Props> = ({
       setCapturingTarget(null);
     } else if (capturingTarget.section === 'debuffs' && capturingTarget.index >= debuffs.length) {
       setCapturingTarget(null);
+    } else if (capturingTarget.section === 'travelForm' && !normalizedTravelFormKey) {
+      setCapturingTarget(null);
     }
   }, [
     capturingTarget,
@@ -450,6 +459,7 @@ export const ComboSequence: React.FC<Props> = ({
     flasks.length,
     buffs.length,
     debuffs.length,
+    normalizedTravelFormKey,
   ]);
 
   // ---------- Generic selection sync for array sections ----------
@@ -829,6 +839,23 @@ export const ComboSequence: React.FC<Props> = ({
     if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
   };
 
+  // ---------- 7. TRAVEL FORM handlers ----------
+  const handleSetTravelFormKey = (key: string) => {
+    soundFx.playClick();
+    onTravelFormKeyChange?.(key.trim().toUpperCase());
+    setAddingSection(null);
+    setCapturingTarget(null);
+    setSelectedTarget(null);
+  };
+
+  const handleResetTravelForm = () => {
+    soundFx.playClick();
+    onTravelFormKeyChange?.('');
+    setAddingSection(null);
+    setCapturingTarget(null);
+    if (selectedTarget?.section === 'travelForm') setSelectedTarget(null);
+  };
+
   // Active item lookups (Heals, Mana, and Debuffs have extra settings beyond the key)
   const selectedHealItem =
     selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
@@ -888,6 +915,8 @@ export const ComboSequence: React.FC<Props> = ({
         handleUpdateBuff(capturingTarget.index, { key: nextKey });
       } else if (capturingTarget.section === 'debuffs') {
         handleUpdateDebuff(capturingTarget.index, { key: nextKey });
+      } else if (capturingTarget.section === 'travelForm') {
+        onTravelFormKeyChange?.(nextKey);
       }
 
       soundFx.playClick();
@@ -896,7 +925,7 @@ export const ComboSequence: React.FC<Props> = ({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [capturingTarget, chains, heals, mana, flasks, buffs, debuffs]);
+  }, [capturingTarget, chains, heals, mana, flasks, buffs, debuffs, onTravelFormKeyChange]);
 
   const handleTileClick = (target: NonNullable<SelectedTarget>) => {
     setAddingSection(null);
@@ -1227,8 +1256,8 @@ export const ComboSequence: React.FC<Props> = ({
                     }}
                     title={
                       isRu
-                        ? `Нажать подряд ${repeatCount} раз (для кнопок без ГКД) • Клик: ×1–×5`
-                        : `Press ${repeatCount} times in a row (for off-GCD abilities) • Click: ×1–×5`
+                        ? `Нажать подряд ${repeatCount} раз — каждое нажатие ждёт каст и ГКД • Клик: ×1–×5`
+                        : `Press ${repeatCount} times in a row — each press waits for cast and GCD • Click: ×1–×5`
                     }
                     className="group/repeat absolute top-0 right-0 pt-0.5 pr-0.5 pb-1.5 pl-1.5 flex items-start justify-end cursor-pointer select-none z-30 outline-none"
                   >
@@ -2106,6 +2135,82 @@ export const ComboSequence: React.FC<Props> = ({
             </button>
           </div>
         )}
+      </section>
+
+      {/* =====================================================================
+          7. ПОХОДНАЯ ФОРМА / TRAVEL FORM
+          ===================================================================== */}
+      <section data-tour="rotation-travel-form" className={ghostSectionClass}>
+        <div className={headerDividerClass}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <PawPrint
+              fill="none"
+              strokeWidth={1.75}
+              className="w-4 h-4 shrink-0 text-zinc-900 dark:text-white"
+            />
+            <span className="text-xs font-mono font-bold tracking-wider uppercase text-zinc-950 dark:text-white">
+              {isRu ? 'Походная форма' : 'Travel Form'}
+            </span>
+            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+              —{' '}
+              {isRu
+                ? 'бот входит в форму на беге дальше 30 ярдов, выходит у руды и перед боем; пусто — бегает пешком'
+                : 'bot enters form when running over 30 yards, exits near nodes and before combat; empty — runs on foot'}
+            </span>
+          </div>
+          {renderResetButton(handleResetTravelForm, !normalizedTravelFormKey)}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 min-h-[44px]">
+          {normalizedTravelFormKey ? (
+            (() => {
+              const isCapturing = capturingTarget?.section === 'travelForm';
+              return (
+                <div
+                  data-bind-tile="true"
+                  onClick={() => handleTileClick({ section: 'travelForm', index: 0 })}
+                  className={`${tileClass(false, isCapturing, false, false)} !cursor-pointer`}
+                  title={
+                    isCapturing
+                      ? isRu
+                        ? 'Нажмите новую клавишу (Esc — отмена)'
+                        : 'Press new key (Esc to cancel)'
+                      : isRu
+                      ? 'Походная форма • Клик — переназначить клавишу'
+                      : 'Travel Form • Click to rebind'
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleResetTravelForm();
+                    }}
+                    title={isRu ? 'Удалить' : 'Delete'}
+                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                  >
+                    ✕
+                  </button>
+
+                  <div
+                    className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
+                      normalizedTravelFormKey.length > 4 ? 'text-[10px]' : 'text-xs'
+                    } text-zinc-950 dark:text-white`}
+                  >
+                    {normalizedTravelFormKey}
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            renderAddButton(
+              'travelForm',
+              handleSetTravelFormKey,
+              'Назначить клавишу походной формы',
+              'Assign travel form key'
+            )
+          )}
+        </div>
       </section>
     </div>
   );

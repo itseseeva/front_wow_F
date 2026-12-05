@@ -34,6 +34,7 @@ export interface AppSettings {
   gatherHerbs?: boolean;
   gatherOre?: boolean;
   gcdSeconds?: number;
+  travelFormKey?: string;
 }
 
 export interface HealStep {
