@@ -5,7 +5,6 @@ import {
   Plus,
   RotateCcw,
   X,
-  Zap,
   Heart,
   Droplet,
   FlaskRound,
@@ -29,6 +28,8 @@ interface Props {
   onBuffsChange: (buffs: BuffStep[]) => void;
   debuffs: DebuffStep[];
   onDebuffsChange: (debuffs: DebuffStep[]) => void;
+  gcdSeconds?: number;
+  onGcdSecondsChange?: (seconds: number) => void;
   activeCasting?: { chainId: string; stepId: string } | null;
   isBotRunning?: boolean;
   onToast?: (message: string) => void;
@@ -236,6 +237,11 @@ const InlineDurationInput: React.FC<InlineDurationInputProps> = ({
   </div>
 );
 
+const clampGcdSeconds = (val: number): number => {
+  if (!Number.isFinite(val)) return 1.5;
+  return Math.round(Math.min(2.0, Math.max(0.5, val)) * 10) / 10;
+};
+
 export const ComboSequence: React.FC<Props> = ({
   chains,
   onChainsChange,
@@ -249,6 +255,8 @@ export const ComboSequence: React.FC<Props> = ({
   onBuffsChange,
   debuffs = [],
   onDebuffsChange,
+  gcdSeconds = 1.5,
+  onGcdSecondsChange,
   activeCasting = null,
   language = 'ru',
 }) => {
@@ -267,11 +275,8 @@ export const ComboSequence: React.FC<Props> = ({
     (s) => s.stepType !== 'water' && s.stepType !== 'potion' && s.stepType !== 'paw'
   );
 
-  // Unified single selection (opens inline settings editor for Combat / Mana)
-  const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(() => {
-    const firstStep = combatSteps[0];
-    return firstStep ? { section: 'combat', stepId: firstStep.id } : null;
-  });
+  // Unified single selection (opens inline settings editor for Heals / Mana / Debuffs)
+  const [selectedTarget, setSelectedTarget] = useState<SelectedTarget>(null);
 
   // Active blinking tile waiting for direct keyboard rebind
   const [capturingTarget, setCapturingTarget] = useState<SelectedTarget>(null);
@@ -285,16 +290,24 @@ export const ComboSequence: React.FC<Props> = ({
   const [dragOver, setDragOver] = useState<{ section: SectionId; idx: number } | null>(null);
 
   // Buffered numeric strings for smooth editing
+  const [gcdStr, setGcdStr] = useState<string>(() => clampGcdSeconds(gcdSeconds).toFixed(1));
+  const isGcdFocusedRef = useRef<boolean>(false);
   const [manaMpStr, setManaMpStr] = useState<string>('40');
   const [healDurationStr, setHealDurationStr] = useState<string>('');
   const [debuffDurationStr, setDebuffDurationStr] = useState<string>('');
 
+  // Sync GCD display when prop updates externally
+  useEffect(() => {
+    if (!isGcdFocusedRef.current) {
+      setGcdStr(clampGcdSeconds(gcdSeconds).toFixed(1));
+    }
+  }, [gcdSeconds]);
+
   // Non-destructive preview editor state when InteractiveTourGuide highlights an editor of an empty section
-  const [tourPreviewSection, setTourPreviewSection] = useState<'combat' | 'mana' | null>(null);
+  const [tourPreviewSection, setTourPreviewSection] = useState<'mana' | null>(null);
 
   const lastSelectionKeyRef = useRef<string | null>(null);
-  const combatStepsRef = useRef(combatSteps);
-  combatStepsRef.current = combatSteps;
+  const suppressTileClickUntilRef = useRef<number>(0);
   const manaRef = useRef(mana);
   manaRef.current = mana;
 
@@ -304,16 +317,7 @@ export const ComboSequence: React.FC<Props> = ({
       const selector = (e as CustomEvent<{ selector: string | null }>).detail?.selector ?? null;
       // Never leave a tile actively capturing keys while navigating the guided tour
       setCapturingTarget(null);
-      if (selector === '[data-tour="rotation-combat-editor"]') {
-        const first = combatStepsRef.current[0];
-        if (first) {
-          setTourPreviewSection(null);
-          setSelectedTarget({ section: 'combat', stepId: first.id });
-        } else {
-          setSelectedTarget(null);
-          setTourPreviewSection('combat');
-        }
-      } else if (selector === '[data-tour="rotation-mana-editor"]') {
+      if (selector === '[data-tour="rotation-mana-editor"]') {
         if (manaRef.current.length > 0) {
           setTourPreviewSection(null);
           setSelectedTarget({ section: 'mana', index: 0 });
@@ -400,6 +404,10 @@ export const ComboSequence: React.FC<Props> = ({
     if (!capturingTarget) return;
 
     const handleDocMouseDown = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-repeat-btn="true"]')) {
+        setCapturingTarget(null);
+        return;
+      }
       if (e.target instanceof Element && e.target.closest('[data-bind-tile="true"]')) {
         return;
       }
@@ -520,7 +528,6 @@ export const ComboSequence: React.FC<Props> = ({
       castTimeSeconds: 0,
       skillCooldownSeconds: 0,
       repeatCount: 1,
-      independent: false,
       actionType: 'press',
       stepType: 'skill',
     };
@@ -528,7 +535,8 @@ export const ComboSequence: React.FC<Props> = ({
       chains.map((c) => (c.id === currentChain.id ? { ...c, steps: [...combatSteps, newStep] } : c))
     );
     setAddingSection(null);
-    setSelectedTarget({ section: 'combat', stepId: newId });
+    setCapturingTarget(null);
+    setSelectedTarget(null);
   };
 
   const handleDeleteCombatStep = (stepId: string, e?: React.MouseEvent) => {
@@ -559,7 +567,6 @@ export const ComboSequence: React.FC<Props> = ({
                   castTimeSeconds: 0,
                   skillCooldownSeconds: 0,
                   repeatCount: 1,
-                  independent: false,
                   actionType: 'press' as const,
                   stepType: 'skill' as const,
                 },
@@ -569,7 +576,7 @@ export const ComboSequence: React.FC<Props> = ({
       )
     );
     setCapturingTarget(null);
-    setSelectedTarget({ section: 'combat', stepId: freshId });
+    setSelectedTarget(null);
   };
 
   // ---------- 2. HEALS handlers ----------
@@ -822,12 +829,7 @@ export const ComboSequence: React.FC<Props> = ({
     if (selectedTarget?.section === 'debuffs') setSelectedTarget(null);
   };
 
-  // Active item lookups (Combat, Heals, Mana, and Debuffs have extra settings beyond the key)
-  const selectedCombatStep =
-    selectedTarget?.section === 'combat'
-      ? combatSteps.find((s) => s.id === selectedTarget.stepId) || null
-      : null;
-
+  // Active item lookups (Heals, Mana, and Debuffs have extra settings beyond the key)
   const selectedHealItem =
     selectedTarget?.section === 'heals' ? heals[selectedTarget.index] || null : null;
 
@@ -910,9 +912,8 @@ export const ComboSequence: React.FC<Props> = ({
       document.activeElement.blur();
     }
 
-    // Open inline settings editor for sections with extra parameters (Combat, Heals, Mana, Debuffs)
+    // Open inline settings editor for sections with extra parameters (Heals, Mana, Debuffs)
     if (
-      target.section === 'combat' ||
       target.section === 'heals' ||
       target.section === 'mana' ||
       target.section === 'debuffs'
@@ -1036,7 +1037,76 @@ export const ComboSequence: React.FC<Props> = ({
               {isRu ? 'Бой' : 'Combat'}
             </span>
           </div>
-          {renderResetButton(handleResetCombat)}
+          <div className="flex items-center gap-2 shrink-0">
+            <label
+              data-tour="rotation-combat-gcd"
+              onMouseDown={(e) => {
+                e.stopPropagation();
+                setCapturingTarget(null);
+              }}
+              title={
+                isRu
+                  ? 'Общий откат персонажа: 1.5 с у большинства классов, 1.0 у разбойника и кошки'
+                  : 'Character global cooldown: 1.5s for most classes, 1.0s for Rogue and Cat Form'
+              }
+              className="inline-flex items-center gap-1 cursor-text"
+            >
+              <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                {isRu ? 'ГКД' : 'GCD'}
+              </span>
+              <span className="inline-flex items-center gap-0.5 h-6 px-1 rounded-md border border-transparent hover:border-black/15 dark:hover:border-white/15 focus-within:border-zinc-950 dark:focus-within:border-white bg-transparent transition-colors">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={gcdStr}
+                  onFocus={() => {
+                    isGcdFocusedRef.current = true;
+                    setCapturingTarget(null);
+                  }}
+                  onChange={(e) => {
+                    const normalized = e.target.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+                    const parts = normalized.split('.');
+                    const cleaned =
+                      parts.length > 1
+                        ? `${parts[0].slice(0, 1)}.${parts.slice(1).join('').slice(0, 1)}`
+                        : parts[0].slice(0, 2);
+                    setGcdStr(cleaned);
+                    const parsed = parseFloat(cleaned);
+                    if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.0) {
+                      onGcdSecondsChange?.(clampGcdSeconds(parsed));
+                    }
+                  }}
+                  onBlur={() => {
+                    isGcdFocusedRef.current = false;
+                    const parsed = parseFloat(gcdStr.replace(',', '.'));
+                    const clamped = Number.isFinite(parsed) ? clampGcdSeconds(parsed) : 1.5;
+                    setGcdStr(clamped.toFixed(1));
+                    onGcdSecondsChange?.(clamped);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      const base = parseFloat(gcdStr.replace(',', '.'));
+                      const current = Number.isFinite(base) ? base : clampGcdSeconds(gcdSeconds);
+                      const next = clampGcdSeconds(current + (e.key === 'ArrowUp' ? 0.1 : -0.1));
+                      setGcdStr(next.toFixed(1));
+                      onGcdSecondsChange?.(next);
+                    } else if (e.key === 'Enter') {
+                      (e.currentTarget as HTMLInputElement).blur();
+                    } else if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setGcdStr(clampGcdSeconds(gcdSeconds).toFixed(1));
+                      (e.currentTarget as HTMLInputElement).blur();
+                    }
+                  }}
+                  aria-label={isRu ? 'ГКД, секунд' : 'GCD, seconds'}
+                  className="w-7 bg-transparent text-center font-mono tabular-nums font-bold text-[11px] text-zinc-950 dark:text-white outline-none"
+                />
+                <span className="text-[10px] font-mono text-zinc-500">{isRu ? 'с' : 's'}</span>
+              </span>
+            </label>
+            {renderResetButton(handleResetCombat)}
+          </div>
         </div>
 
         {/* Tiles Row */}
@@ -1051,6 +1121,18 @@ export const ComboSequence: React.FC<Props> = ({
             const isDragged = dragState?.section === 'combat' && dragState.fromIdx === idx;
             const isDragTarget =
               dragOver?.section === 'combat' && dragOver.idx === idx && dragState?.fromIdx !== idx;
+            const isSkillStep = !step.stepType || step.stepType === 'skill';
+            const repeatCount = Math.min(
+              5,
+              Math.max(1, Math.round(Number(step.repeatCount) || 1))
+            );
+
+            const cycleRepeatCount = () => {
+              setCapturingTarget(null);
+              const next = repeatCount >= 5 ? 1 : repeatCount + 1;
+              soundFx.playClick();
+              handleUpdateCombatStep(step.id, { repeatCount: next });
+            };
 
             return (
               <div
@@ -1058,6 +1140,13 @@ export const ComboSequence: React.FC<Props> = ({
                 data-bind-tile="true"
                 draggable
                 onDragStart={(e) => {
+                  if (
+                    (e.target instanceof Element && e.target.closest('[data-repeat-btn="true"]')) ||
+                    Date.now() < suppressTileClickUntilRef.current
+                  ) {
+                    e.preventDefault();
+                    return;
+                  }
                   setCapturingTarget(null);
                   setDragState({ section: 'combat', fromIdx: idx });
                   e.dataTransfer.effectAllowed = 'move';
@@ -1086,7 +1175,15 @@ export const ComboSequence: React.FC<Props> = ({
                   setDragState(null);
                   setDragOver(null);
                 }}
-                onClick={() => handleTileClick({ section: 'combat', stepId: step.id })}
+                onClick={(e) => {
+                  if (
+                    (e.target instanceof Element && e.target.closest('[data-repeat-btn="true"]')) ||
+                    Date.now() < suppressTileClickUntilRef.current
+                  ) {
+                    return;
+                  }
+                  handleTileClick({ section: 'combat', stepId: step.id });
+                }}
                 className={tileClass(isSelected || isCasting, isCapturing, isDragged, isDragTarget)}
                 title={
                   isCapturing
@@ -1094,13 +1191,58 @@ export const ComboSequence: React.FC<Props> = ({
                       ? 'Нажмите новую клавишу (Esc — отмена)'
                       : 'Press new key (Esc to cancel)'
                     : isRu
-                    ? 'Клик — переназначить клавишу и настроить, перетаскивание — порядок'
-                    : 'Click to rebind & edit, drag to reorder'
+                    ? 'Клик — переназначить клавишу, перетаскивание — порядок'
+                    : 'Click to rebind key, drag to reorder'
                 }
               >
                 <span className="absolute top-0.5 left-1 text-[8px] font-mono tabular-nums pointer-events-none text-zinc-400 dark:text-zinc-600">
                   {idx + 1}
                 </span>
+
+                {isSkillStep && (
+                  <button
+                    type="button"
+                    draggable={false}
+                    data-repeat-btn="true"
+                    data-tour={idx === 0 ? 'rotation-combat-multiplier' : undefined}
+                    onMouseDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      suppressTileClickUntilRef.current = Date.now() + 350;
+                      cycleRepeatCount();
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      suppressTileClickUntilRef.current = Date.now() + 350;
+                      // Support keyboard activation (Enter/Space) when mousedown didn't fire
+                      if (e.detail === 0) {
+                        cycleRepeatCount();
+                      }
+                    }}
+                    onDragStart={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    title={
+                      isRu
+                        ? `Нажать подряд ${repeatCount} раз (для кнопок без ГКД) • Клик: ×1–×5`
+                        : `Press ${repeatCount} times in a row (for off-GCD abilities) • Click: ×1–×5`
+                    }
+                    className="group/repeat absolute top-0 right-0 pt-0.5 pr-0.5 pb-1.5 pl-1.5 flex items-start justify-end cursor-pointer select-none z-30 outline-none"
+                  >
+                    <span
+                      className={`h-[14px] min-w-[17px] px-1 rounded-[4px] text-[8px] font-mono tabular-nums leading-none flex items-center justify-center transition-colors pointer-events-none ${
+                        repeatCount > 1
+                          ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                          : 'text-zinc-400 dark:text-zinc-500 group-hover/repeat:text-zinc-950 dark:group-hover/repeat:text-white group-hover/repeat:bg-black/10 dark:group-hover/repeat:bg-white/15'
+                      }`}
+                    >
+                      ×{repeatCount}
+                    </span>
+                  </button>
+                )}
 
                 {combatSteps.length > 1 && (
                   <button
@@ -1110,7 +1252,7 @@ export const ComboSequence: React.FC<Props> = ({
                       handleDeleteCombatStep(step.id, e);
                     }}
                     title={isRu ? 'Удалить' : 'Delete'}
-                    className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
+                    className="absolute -top-1.5 -left-1.5 w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-black/20 dark:border-white/30 text-zinc-700 dark:text-zinc-300 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-950 hover:text-white dark:hover:bg-white dark:hover:text-black cursor-pointer z-30"
                   >
                     ✕
                   </button>
@@ -1118,8 +1260,8 @@ export const ComboSequence: React.FC<Props> = ({
 
                 <div
                   className={`w-full text-center font-mono font-bold tracking-wide whitespace-nowrap pointer-events-none ${
-                    step.key && step.key.length > 4 ? 'text-[10px]' : 'text-xs'
-                  } ${
+                    isSkillStep ? 'mt-1' : ''
+                  } ${step.key && step.key.length > 4 ? 'text-[10px]' : 'text-xs'} ${
                     step.key
                       ? 'text-zinc-950 dark:text-white'
                       : 'text-zinc-400 dark:text-zinc-600'
@@ -1133,65 +1275,6 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('combat', handleAddCombatStep, 'Добавить умение', 'Add combat skill')}
         </div>
-
-        {/* Ultra-Minimalist Single-Line Horizontal Editor */}
-        {(selectedCombatStep || tourPreviewSection === 'combat') && (
-          <div
-            data-tour="rotation-combat-editor"
-            onMouseDown={() => setCapturingTarget(null)}
-            className="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {/* Mode toggle: Sequential / ASAP */}
-              <div className="inline-flex items-center p-0.5 rounded-md border border-black/15 dark:border-white/15">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedCombatStep) {
-                      handleUpdateCombatStep(selectedCombatStep.id, { independent: false });
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
-                    !(selectedCombatStep?.independent ?? false)
-                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
-                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
-                  }`}
-                >
-                  {isRu ? 'По очереди' : 'Sequential'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedCombatStep) {
-                      handleUpdateCombatStep(selectedCombatStep.id, { independent: true });
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-mono transition cursor-pointer inline-flex items-center gap-1 ${
-                    selectedCombatStep?.independent
-                      ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold'
-                      : 'text-zinc-500 hover:text-zinc-950 dark:hover:text-white'
-                  }`}
-                >
-                  <Zap fill="none" className="w-2.5 h-2.5" />
-                  <span>{isRu ? 'По готовности' : 'ASAP'}</span>
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedTarget(null);
-                setCapturingTarget(null);
-                setTourPreviewSection(null);
-              }}
-              className="p-1 rounded text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
-              title={isRu ? 'Свернуть' : 'Close'}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
       </section>
 
       {/* =====================================================================

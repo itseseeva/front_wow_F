@@ -113,17 +113,26 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
       'Configure keys across all six sections: combat, heal, mana, flasks, self buffs, and debuffs. The bot reads cast times and cooldowns directly from the game (action bar slots 1–12).',
     steps: [
       {
-        titleRu: '1. Бой и настройка бинда',
-        titleEn: '1. Combat & Bind Editor',
+        titleRu: '1. Бой и ГКД',
+        titleEn: '1. Combat & GCD',
         descRu:
-          'Добавляйте боевые умения кнопкой «+» и перетаскивайте плитки для порядка. Клик по любой плитке включает мигание для быстрой смены клавиши, а у «Боя» снизу открывается режим «По очереди / По готовности».',
+          'Добавляйте боевые умения кнопкой «+» и перетаскивайте плитки для порядка — все умения идут по очереди. Клик по плитке включает мигание для быстрой смены клавиши, а в шапке справа задаётся ГКД (1.5 с у большинства классов, 1.0 с у разбойника и кошки).',
         descEn:
-          'Add combat skills with "+" and drag tiles to reorder. Clicking any tile blinks it to rebind the key directly, and Combat tiles also open the "Sequential / ASAP" mode switch below.',
+          'Add combat skills with "+" and drag tiles to reorder — all abilities run sequentially. Clicking a tile blinks it to rebind the key, and the GCD field in the top-right sets your global cooldown (1.5s for most classes, 1.0s for Rogue and Cat Form).',
         icon: Zap,
       },
       {
-        titleRu: '2. Хил',
-        titleEn: '2. Heal',
+        titleRu: '2. Мультипликатор нажатий (×1–×5)',
+        titleEn: '2. Repeat Multiplier (×1–×5)',
+        descRu:
+          'В правом верхнем углу каждой плитки «Боя» отображается ×1. Клик по значку переключает количество нажатий подряд от ×1 до ×5 и сбрасывает обратно на ×1 — полезно для умений без ГКД.',
+        descEn:
+          'Each Combat tile shows a ×1 badge in the top-right corner. Clicking it cycles consecutive presses from ×1 up to ×5 and back to ×1 — useful for off-GCD abilities.',
+        icon: Sparkles,
+      },
+      {
+        titleRu: '3. Хил',
+        titleEn: '3. Heal',
         descRu:
           'Укажите клавиши лечащих умений. Когда лечиться, бот решает сам: в бою оценивает, успеет ли добить моба, а вне боя подлечивается при заметной просадке HP.',
         descEn:
@@ -131,8 +140,8 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Shield,
       },
       {
-        titleRu: '3. Мана',
-        titleEn: '3. Mana',
+        titleRu: '4. Мана',
+        titleEn: '4. Mana',
         descRu:
           'Добавьте скилы, зелья или воду, укажите порог «МП ниже, %» и вид бинда. Скил жмётся раньше зелья, если доступен, а воду бот пьёт только вне боя.',
         descEn:
@@ -140,8 +149,8 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Sparkles,
       },
       {
-        titleRu: '4. Фласки',
-        titleEn: '4. Flasks',
+        titleRu: '5. Фласки',
+        titleEn: '5. Flasks',
         descRu:
           'Добавьте клавиши зелий лечения — бот сам использует доступную фласку в опасный момент боя.',
         descEn:
@@ -149,8 +158,8 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Crosshair,
       },
       {
-        titleRu: '5. Бафы на себя',
-        titleEn: '5. Self Buffs',
+        titleRu: '6. Бафы на себя',
+        titleEn: '6. Self Buffs',
         descRu:
           'Укажите клавиши защитных и усиливающих бафов — бот поддерживает их и обновляет, когда эффект заканчивается.',
         descEn:
@@ -158,8 +167,8 @@ const SECTION_HELP_CONTENT: Record<HelpSectionId, SectionHelpData> = {
         icon: Layers,
       },
       {
-        titleRu: '6. Дебафы',
-        titleEn: '6. Debuffs',
+        titleRu: '7. Дебафы',
+        titleEn: '7. Debuffs',
         descRu:
           'Вешаются в начале боя слева направо по порядку и обновляются снова, как только спали с цели.',
         descEn:

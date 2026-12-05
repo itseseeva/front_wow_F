@@ -73,19 +73,29 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
       preferredPosition: 'bottom',
     },
     {
-      targetSelector: '[data-tour="rotation-combat-editor"]',
-      titleRu: '2. Настройка бинда боя',
-      titleEn: '2. Combat Bind Editor',
+      targetSelector: '[data-tour="rotation-combat-multiplier"]',
+      titleRu: '2. Мультипликатор нажатий (×1–×5)',
+      titleEn: '2. Repeat Multiplier (×1–×5)',
       descRu:
-        'Нажмите на любую плитку — она замигает для быстрой смены клавиши, а под колонкой откроется выбор режима: «По очереди» бьёт по порядку, «По готовности» жмёт умение сразу после отката.',
+        'В правом верхнем углу каждой плитки «Боя» есть значок ×1. Нажимайте на него, чтобы задать, сколько раз подряд прожать умение (от ×1 до ×5, затем снова ×1) — удобно для способностей без ГКД.',
       descEn:
-        'Click any tile — it blinks so you can press a new key right away, while the panel below lets you switch between "Sequential" (cast in order) and "ASAP" (use as soon as it is off cooldown).',
+        'Each Combat tile has a ×1 badge in the top-right corner. Click it to set how many times in a row to press the skill (cycles ×1 to ×5 and back to ×1) — handy for off-GCD abilities.',
+      preferredPosition: 'bottom',
+    },
+    {
+      targetSelector: '[data-tour="rotation-combat-gcd"]',
+      titleRu: '3. Общий откат (ГКД)',
+      titleEn: '3. Global Cooldown (GCD)',
+      descRu:
+        'Все умения в «Бое» нажимаются по очереди. В поле «ГКД» в шапке укажите общий откат вашего персонажа (от 0.5 до 2.0 с): 1.5 с у большинства классов, 1.0 с у разбойника и кошки.',
+      descEn:
+        'All Combat skills are pressed sequentially. Use the "GCD" field in the header to set your character’s global cooldown (0.5–2.0s): 1.5s for most classes, 1.0s for Rogue and Cat Form.',
       preferredPosition: 'bottom',
     },
     {
       targetSelector: '[data-tour="rotation-heals"]',
-      titleRu: '3. Хил',
-      titleEn: '3. Heal',
+      titleRu: '4. Хил',
+      titleEn: '4. Heal',
       descRu:
         'Добавьте клавиши лечащих умений. Когда лечиться, бот решает сам: в бою оценивает, успеет ли добить моба, а вне боя подлечивается при заметной просадке HP.',
       descEn:
@@ -94,8 +104,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="rotation-mana"]',
-      titleRu: '4. Мана',
-      titleEn: '4. Mana',
+      titleRu: '5. Мана',
+      titleEn: '5. Mana',
       descRu:
         'Сюда добавляются умения, зелья и вода для восстановления маны. Скил жмётся раньше зелья, если доступен, а воду бот пьёт только вне боя.',
       descEn:
@@ -104,8 +114,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="rotation-mana-editor"]',
-      titleRu: '5. Настройка бинда маны',
-      titleEn: '5. Mana Bind Editor',
+      titleRu: '6. Настройка бинда маны',
+      titleEn: '6. Mana Bind Editor',
       descRu:
         'Клик по плитке позволяет сразу переназначить клавишу, а в панели снизу задаётся порог «МП ниже, %» (1–100%) и вид: «Скил», «Зелье» или «Вода (вне боя)».',
       descEn:
@@ -114,8 +124,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="rotation-flasks"]',
-      titleRu: '6. Фласки',
-      titleEn: '6. Flasks',
+      titleRu: '7. Фласки',
+      titleEn: '7. Flasks',
       descRu:
         'Укажите клавиши зелий лечения для экстренной помощи. В критический момент боя бот сам выпьет доступную фласку.',
       descEn:
@@ -124,8 +134,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="rotation-buffs"]',
-      titleRu: '7. Бафы на себя',
-      titleEn: '7. Self Buffs',
+      titleRu: '8. Бафы на себя',
+      titleEn: '8. Self Buffs',
       descRu:
         'Клавиши защитных и усиливающих бафов на персонажа. Бот поддерживает их автоматически и обновляет, когда эффект спадает.',
       descEn:
@@ -134,8 +144,8 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
     },
     {
       targetSelector: '[data-tour="rotation-debuffs"]',
-      titleRu: '8. Дебафы',
-      titleEn: '8. Debuffs',
+      titleRu: '9. Дебафы',
+      titleEn: '9. Debuffs',
       descRu:
         'Проклятия и ослабления цели. Вешаются в начале боя слева направо по порядку и накладываются снова, как только спали.',
       descEn:
@@ -376,6 +386,7 @@ export const TOUR_STEPS: Record<TourSectionId, TourStep[]> = {
 };
 
 const FALLBACK_SELECTORS: Record<string, string[]> = {
+  '[data-tour="rotation-combat-multiplier"]': ['[data-tour="rotation-combat"]'],
   '[data-tour="rotation-combat-editor"]': ['[data-tour="rotation-combat"]'],
   '[data-tour="rotation-mana-editor"]': ['[data-tour="rotation-mana"]'],
   '[data-tour="rotation-heals"]': ['[data-tour="rotation-combat"]'],

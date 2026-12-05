@@ -33,6 +33,7 @@ export interface AppSettings {
   lootMinValue?: number | null;
   gatherHerbs?: boolean;
   gatherOre?: boolean;
+  gcdSeconds?: number;
 }
 
 export interface HealStep {

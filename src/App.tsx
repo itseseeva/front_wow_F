@@ -76,6 +76,13 @@ const normalizeDurationSec = (val: unknown): number | null => {
   return Math.min(600, rounded);
 };
 
+const normalizeGcdSeconds = (val: unknown): number => {
+  if (val === null || val === undefined || val === '') return 1.5;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 1.5;
+  return Math.round(clampNumber(num, 0.5, 2.0) * 10) / 10;
+};
+
 function normalizeHealSteps(raw: unknown): HealStep[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -221,7 +228,6 @@ function loadInitialRotationFromStorage(): {
             key: s.key || '',
             castTimeSeconds: s.castTimeSeconds ?? 0,
             repeatCount: s.repeatCount ?? 1,
-            independent: Boolean(s.independent),
             skillCooldownSeconds: s.skillCooldownSeconds != null ? Number(s.skillCooldownSeconds) : 0,
             hpBelowPercent: s.hpBelowPercent != null ? Number(s.hpBelowPercent) : null,
             stepType:
@@ -375,6 +381,7 @@ export const App: React.FC = () => {
     let lootMinValue: number | null = null;
     let gatherHerbs = true;
     let gatherOre = true;
+    let gcdSeconds = 1.5;
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -403,6 +410,9 @@ export const App: React.FC = () => {
           gatherHerbs = true;
           gatherOre = true;
         }
+        if (parsed.gcdSeconds !== undefined) {
+          gcdSeconds = normalizeGcdSeconds(parsed.gcdSeconds);
+        }
       } catch (e) {}
     }
     return {
@@ -421,6 +431,7 @@ export const App: React.FC = () => {
       lootMinValue,
       gatherHerbs,
       gatherOre,
+      gcdSeconds,
     };
   });
 
@@ -612,6 +623,7 @@ export const App: React.FC = () => {
           lootMinValue: customSettings.lootMinValue !== undefined ? (customSettings.lootMinValue != null ? Number(customSettings.lootMinValue) : null) : null,
           gatherHerbs: customSettings.gatherHerbs !== false,
           gatherOre: customSettings.gatherOre !== false,
+          gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
         },
         chains: [
           {
@@ -626,7 +638,6 @@ export const App: React.FC = () => {
               .map((s) => ({
                 key: s.key || '',
                 repeatCount: s.repeatCount ?? 1,
-                independent: Boolean(s.independent),
                 stepType: s.stepType || 'skill',
               })),
           },
@@ -828,6 +839,10 @@ export const App: React.FC = () => {
                   const o = parsed.settings.gatherOre !== undefined ? Boolean(parsed.settings.gatherOre) : (prev.gatherOre ?? true);
                   return !h && !o ? true : o;
                 })(),
+                gcdSeconds:
+                  parsed.settings.gcdSeconds !== undefined
+                    ? normalizeGcdSeconds(parsed.settings.gcdSeconds)
+                    : normalizeGcdSeconds(prev.gcdSeconds),
               }));
             }
 
@@ -852,7 +867,6 @@ export const App: React.FC = () => {
                     castTimeSeconds: 0,
                     skillCooldownSeconds: 0,
                     repeatCount: step.repeatCount ?? 1,
-                    independent: Boolean(step.independent),
                     hpBelowPercent: step.hpBelowPercent != null ? Number(step.hpBelowPercent) : null,
                     stepType:
                       step.stepType === 'water' || step.stepType === 'paw' || step.stepType === 'potion'
@@ -2179,6 +2193,12 @@ export const App: React.FC = () => {
                   onDebuffsChange={(newDebuffs) => {
                     setDebuffs(newDebuffs);
                     saveCurrentConfigToBackend(chains, settings, scheduleSettings, { debuffs: newDebuffs });
+                  }}
+                  gcdSeconds={settings.gcdSeconds ?? 1.5}
+                  onGcdSecondsChange={(newGcd) => {
+                    const nextSettings: AppSettings = { ...settings, gcdSeconds: newGcd };
+                    setSettings(nextSettings);
+                    saveCurrentConfigToBackend(chains, nextSettings, scheduleSettings);
                   }}
                   activeCasting={activeCasting}
                   isBotRunning={isBotRunning}

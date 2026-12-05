@@ -34,7 +34,6 @@ export const DEFAULT_COMBO_CHAINS: ComboChain[] = [
         castTimeSeconds: 1.5,
         skillCooldownSeconds: 0,
         repeatCount: 1,
-        independent: false,
         actionType: 'press',
       },
       {
@@ -43,7 +42,6 @@ export const DEFAULT_COMBO_CHAINS: ComboChain[] = [
         castTimeSeconds: 1.5,
         skillCooldownSeconds: 0,
         repeatCount: 1,
-        independent: false,
         actionType: 'press',
       },
     ],
