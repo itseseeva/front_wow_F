@@ -30,6 +30,8 @@ import {
   FlaskStep,
   BuffStep,
   DebuffStep,
+  BotLogEntry,
+  BotLogLevel,
 } from './types';
 import { soundFx } from './utils/audio';
 import { SpecularCard } from './components/ui/Specular';
@@ -110,6 +112,45 @@ const normalizeFormBinds = (
   }
   return [];
 };
+
+const VALID_BOT_LOG_LEVELS: ReadonlySet<string> = new Set([
+  'info',
+  'action',
+  'loot',
+  'combat',
+  'warn',
+  'error',
+]);
+
+function normalizeBotLogEntry(raw: unknown, seq: number): BotLogEntry | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    return {
+      id: `log_${Date.now()}_${seq}`,
+      ts: Date.now(),
+      level: 'info',
+      message: trimmed,
+    };
+  }
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  const rawMsg = rec.message ?? rec.text ?? rec.msg;
+  if (typeof rawMsg !== 'string' || !rawMsg.trim()) return null;
+  const level: BotLogLevel =
+    typeof rec.level === 'string' && VALID_BOT_LOG_LEVELS.has(rec.level)
+      ? (rec.level as BotLogLevel)
+      : 'info';
+  const ts = typeof rec.ts === 'number' && Number.isFinite(rec.ts) ? rec.ts : Date.now();
+  return {
+    id: typeof rec.id === 'string' && rec.id ? rec.id : `log_${ts}_${seq}`,
+    ts,
+    time: typeof rec.time === 'string' ? rec.time : undefined,
+    level,
+    tag: typeof rec.tag === 'string' && rec.tag.trim() ? rec.tag.trim() : undefined,
+    message: rawMsg.trim(),
+  };
+}
 
 function normalizeHealSteps(raw: unknown): HealStep[] {
   if (!Array.isArray(raw)) return [];
@@ -472,6 +513,10 @@ export const App: React.FC = () => {
     earned_copper: null,
     earned_complete: true,
   });
+
+  // Live Terminal Logs State (Window event 'wowbot:log' & optional api.get_logs)
+  const [botLogs, setBotLogs] = useState<BotLogEntry[]>([]);
+  const botLogSeqRef = useRef<number>(0);
 
   const rawLoadedSettingsRef = useRef<Record<string, any>>({});
   const isInitialMount = useRef<boolean>(true);
@@ -1036,8 +1081,29 @@ export const App: React.FC = () => {
       soundFx.playStart();
       setSessionSeconds(0);
       setLootStatus({ items: [], earned_copper: null, earned_complete: true });
+      setBotLogs([]);
       setIsBotRunning(true);
       setIsBotPaused(paused);
+      getPywebviewApi()
+        .then((api) => {
+          if (api?.get_logs) {
+            api
+              .get_logs()
+              .then((res) => {
+                if (res && res.ok && Array.isArray(res.logs) && res.logs.length > 0) {
+                  const normalized = res.logs
+                    .map((item) => normalizeBotLogEntry(item, ++botLogSeqRef.current))
+                    .filter((item): item is BotLogEntry => item !== null)
+                    .slice(-500);
+                  if (normalized.length > 0) {
+                    setBotLogs(normalized);
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
       fetchScheduleStatus();
       if (todayDateStr) {
         setSelectedDate(todayDateStr);
@@ -1615,6 +1681,98 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('wowbot:pause', handlePauseEvent);
   }, []);
 
+  // Listen for live bot terminal logs: 'wowbot:log'
+  useEffect(() => {
+    const handleLogEvent = (e: Event) => {
+      let detail: unknown = (e as CustomEvent).detail;
+      if (typeof detail === 'string') {
+        const trimmed = detail.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          try {
+            detail = JSON.parse(trimmed);
+          } catch {
+            // Keep as plain string log line
+          }
+        }
+      }
+      if (detail == null) return;
+
+      if (typeof detail === 'object' && !Array.isArray(detail) && (detail as Record<string, unknown>).clear === true) {
+        setBotLogs([]);
+        return;
+      }
+
+      const rawList: unknown[] = Array.isArray(detail)
+        ? detail
+        : typeof detail === 'object' && Array.isArray((detail as Record<string, unknown>).logs)
+        ? ((detail as Record<string, unknown>).logs as unknown[])
+        : [detail];
+
+      const incoming: BotLogEntry[] = [];
+      for (const item of rawList) {
+        const normalized = normalizeBotLogEntry(item, ++botLogSeqRef.current);
+        if (normalized) incoming.push(normalized);
+      }
+
+      if (incoming.length > 0) {
+        setBotLogs((prev) => {
+          const next = [...prev, ...incoming];
+          return next.length > 500 ? next.slice(-500) : next;
+        });
+      }
+    };
+
+    window.addEventListener('wowbot:log', handleLogEvent);
+    return () => window.removeEventListener('wowbot:log', handleLogEvent);
+  }, []);
+
+  // Browser preview only: stream sample wowbot:log events while mock bot runs
+  useEffect(() => {
+    if (!isBotRunning || isBotPaused) return;
+    if (typeof window === 'undefined' || window.pywebview) return;
+
+    const isRuLocal = language === 'ru';
+    const sampleEntries: Array<{ level: BotLogLevel; tag: string; message: string }> = isRuLocal
+      ? [
+          { level: 'info', tag: 'СТАРТ', message: 'Сессия запущена — проверка привязки окна и панели умений' },
+          { level: 'action', tag: 'ФОРМА', message: 'Включена походная форма (дистанция до точки 48 ярдов)' },
+          { level: 'action', tag: 'МАРШРУТ', message: 'Движение к точке #12, поиск ресурсов по пути' },
+          { level: 'action', tag: 'СБОР', message: 'Обнаружен узел «Залежи осквернённого железа» — сближение' },
+          { level: 'loot', tag: 'ЛУТ', message: 'Собрано: Руда осквернённого железа ×3 (+96 сер.)' },
+          { level: 'combat', tag: 'БОЙ', message: 'Агр цели рядом с узлом — вход в боевую ротацию' },
+          { level: 'combat', tag: 'РОТАЦИЯ', message: 'Наложен дебаф, переход к основной цепочке умений' },
+          { level: 'loot', tag: 'ЛУТ', message: 'Добыча с моба: Ткань пустоты ×2, Частица тени ×1' },
+          { level: 'action', tag: 'ХИЛ', message: 'HP 68% вне боя — восстановление здоровья перед бегом' },
+          { level: 'action', tag: 'СБОР', message: 'Собрана «Осквернённая трава» ×2 (+90 сер.)' },
+        ]
+      : [
+          { level: 'info', tag: 'START', message: 'Session started — verifying window focus and action bar' },
+          { level: 'action', tag: 'FORM', message: 'Entered travel form (48 yds to next waypoint)' },
+          { level: 'action', tag: 'ROUTE', message: 'Moving to waypoint #12, scanning nearby resource nodes' },
+          { level: 'action', tag: 'GATHER', message: 'Detected Fel Iron Deposit — approaching node' },
+          { level: 'loot', tag: 'LOOT', message: 'Gathered: Fel Iron Ore ×3 (+96s)' },
+          { level: 'combat', tag: 'COMBAT', message: 'Mob aggro near node — engaging combat rotation' },
+          { level: 'combat', tag: 'ROTATION', message: 'Debuff applied, cycling main combat chain' },
+          { level: 'loot', tag: 'LOOT', message: 'Mob drop: Netherweave Cloth ×2, Mote of Shadow ×1' },
+          { level: 'action', tag: 'HEAL', message: 'HP 68% out of combat — topping off before travel' },
+          { level: 'action', tag: 'GATHER', message: 'Gathered Felweed ×2 (+90s)' },
+        ];
+
+    let idx = 0;
+    const emitNext = () => {
+      const entry = sampleEntries[idx % sampleEntries.length];
+      idx += 1;
+      window.dispatchEvent(new CustomEvent('wowbot:log', { detail: entry }));
+    };
+
+    const initialTimer = setTimeout(emitNext, 450);
+    const streamInterval = setInterval(emitNext, 2600);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(streamInterval);
+    };
+  }, [isBotRunning, isBotPaused, language]);
+
   // Calendar Data Fetching & Month Navigation
   const fetchCalendarMonth = useCallback(async (year: number, month: number) => {
     try {
@@ -1970,14 +2128,25 @@ export const App: React.FC = () => {
       if (!api?.start_bot && typeof window !== 'undefined') {
         if (activeRoute) {
           setTimeout(() => {
+            if (!isBotRunningRef.current) return;
             window.dispatchEvent(
               new CustomEvent('wowbot:loot', {
                 detail: {
                   items: [
-                    { item_id: 22785, name: 'Оскверненная трава', count: 4, price: 4500, value: 18000, vendor: 250 },
-                    { item_id: 23424, name: 'Руда оскверненного железа', count: 6, price: 3200, value: 19200, vendor: 200 },
+                    { item_id: 23424, name: 'Руда оскверненного железа', count: 6, price: 3200, value: 19200, vendor: 200, quality: 1, source: 'gather' },
+                    { item_id: 22785, name: 'Оскверненная трава', count: 4, price: 4500, value: 18000, vendor: 250, quality: 1, source: 'gather' },
+                    { item_id: 23425, name: 'Адамантитовая руда', count: 5, price: 4800, value: 24000, vendor: 350, quality: 1, source: 'gather' },
+                    { item_id: 22786, name: 'Снолист', count: 3, price: 3900, value: 11700, vendor: 250, quality: 1, source: 'gather' },
+                    { item_id: 22573, name: 'Частица земли', count: 4, price: 2100, value: 8400, vendor: 100, quality: 1, source: 'gather' },
+                    { item_id: 23427, name: 'Этерниевая руда', count: 2, price: 5400, value: 10800, vendor: 400, quality: 2, source: 'gather' },
+                    { item_id: 21877, name: 'Ткань пустоты', count: 8, price: 1100, value: 8800, vendor: 150, quality: 1, source: 'mob' },
+                    { item_id: 22577, name: 'Частица тени', count: 3, price: 4200, value: 12600, vendor: 100, quality: 1, source: 'mob' },
+                    { item_id: 24478, name: 'Испорченная шкура', count: 4, price: 1800, value: 7200, vendor: 220, quality: 1, source: 'mob' },
+                    { item_id: 25707, name: 'Скверночешуя', count: 2, price: 3100, value: 6200, vendor: 300, quality: 2, source: 'mob' },
+                    { item_id: 22829, name: 'Мощное лечебное зелье', count: 2, price: 2400, value: 4800, vendor: 500, quality: 1, source: 'mob' },
+                    { item_id: 29434, name: 'Клинок Запределья', count: 1, price: 14500, value: 14500, vendor: 4200, quality: 2, source: 'mob' },
                   ],
-                  earned_copper: 37200,
+                  earned_copper: 146200,
                   earned_complete: true,
                 },
               })
@@ -1986,11 +2155,12 @@ export const App: React.FC = () => {
         } else {
           // Without active route: terrain & dynamic route build (~40s) before loot begins
           setTimeout(() => {
+            if (!isBotRunningRef.current) return;
             window.dispatchEvent(
               new CustomEvent('wowbot:loot', {
                 detail: {
                   items: [
-                    { item_id: 22785, name: 'Оскверненная трава', count: 2, price: 4500, value: 9000, vendor: 250 },
+                    { item_id: 22785, name: 'Оскверненная трава', count: 2, price: 4500, value: 9000, vendor: 250, quality: 1, source: 'gather' },
                   ],
                   earned_copper: 9000,
                   earned_complete: true,
@@ -2341,6 +2511,8 @@ export const App: React.FC = () => {
                 pauseKey={settings.pauseKey}
                 sessionSeconds={sessionSeconds}
                 lootStatus={lootStatus}
+                botLogs={botLogs}
+                onClearBotLogs={() => setBotLogs([])}
                 activeRoute={activeRoute}
                 scheduleStatus={scheduleStatus}
                 scheduleSettings={scheduleSettings}

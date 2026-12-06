@@ -115,7 +115,7 @@ const LootSubTable: React.FC<{
         </div>
 
         <div
-          className="max-h-[304px] overflow-y-auto overflow-x-auto overscroll-y-contain pr-1"
+          className="max-h-[229px] overflow-y-auto overflow-x-auto overscroll-y-contain no-scrollbar"
           onWheel={(e) => {
             const el = e.currentTarget;
             if (el.scrollHeight > el.clientHeight) {

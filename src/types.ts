@@ -98,10 +98,41 @@ export interface SaleBlockResult {
   blocked: number[];
 }
 
+export type ChatHistoryKind = 'in' | 'out' | 'skip';   // пришло нам / бот ответил / бот промолчал
+
+export interface ChatHistoryEntry {
+  at_ms: number;                    // время, мс (локальное время показывать ЧЧ:ММ:СС)
+  session_id: string;               // какой сессии (= DaySession.session_id)
+  peer: string;                     // имя игрока (может быть «Имя-Сервер»)
+  channel: 'whisper' | 'say';       // личка / рядом
+  gm: boolean;                      // писал GM
+  kind: ChatHistoryKind;
+  text: string;                     // текст сообщения; у 'skip' — причина, почему бот не ответил
+  test: boolean;                    // проба (сообщение самому себе) — пометить «проба»
+}
+
+export interface ChatHistoryResponse {
+  ok: boolean;
+  error?: string;
+  date: string;                     // 'YYYY-MM-DD'
+  entries: ChatHistoryEntry[];      // по времени, от старых к новым
+}
+
 export interface LootStatus {
   items: LootRow[];
   earned_copper: number | null;
   earned_complete: boolean;
+}
+
+export type BotLogLevel = 'info' | 'action' | 'loot' | 'combat' | 'warn' | 'error';
+
+export interface BotLogEntry {
+  id?: string;
+  ts?: number;
+  time?: string;
+  level?: BotLogLevel;
+  tag?: string;
+  message: string;
 }
 
 export type LootFilterSource = 'memory' | 'gathered' | 'floor' | 'none' | null;
@@ -566,6 +597,10 @@ declare global {
         // Sales Log API
         get_sale_log?(date?: string): Promise<SaleLog>;   // date — 'YYYY-MM-DD'; без даты — все продажи
         set_sale_block?(item_id: number, blocked: boolean): Promise<SaleBlockResult>;
+        get_chat_history?(date: string): Promise<ChatHistoryResponse>;   // date — 'YYYY-MM-DD'
+
+        // Live Bot Logs API
+        get_logs?(): Promise<{ ok: boolean; logs?: BotLogEntry[] }>;
       };
     };
   }

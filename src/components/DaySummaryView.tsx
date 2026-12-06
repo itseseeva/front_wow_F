@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { DayResponse, SessionHeatmapResponse, LootStatus, ScheduleStatus, ScheduleSettings, ScheduleDay, AutoRouteStatus, TerrainStatus, PriceStatus } from '../types';
+import { DayResponse, SessionHeatmapResponse, LootStatus, ScheduleStatus, ScheduleSettings, ScheduleDay, AutoRouteStatus, TerrainStatus, PriceStatus, BotLogEntry } from '../types';
 import { getPywebviewApi } from '../utils/pywebviewBridge';
 import { mockGetAutoRouteStatus, startMockAutoRouteSimulation } from '../data/mockRoutes';
 import {
@@ -11,6 +11,7 @@ import {
   Coins,
   Sparkles,
   ReceiptText,
+  MessageSquare,
 } from 'lucide-react';
 import { SpecularCard, SpecularButton } from './ui/Specular';
 import { HeatmapViewer } from './HeatmapViewer';
@@ -18,8 +19,10 @@ import { soundFx } from '../utils/audio';
 import { formatRouteRoman } from '../utils/roman';
 import { MoneyBadge } from '../utils/money';
 import { SplitLootTables } from './SplitLootTables';
+import { BotTerminalLog } from './BotTerminalLog';
 import { RouteItem } from './StealthHUDLeftSidebar';
 import { SalesLogModal } from './SalesLogModal';
+import { ChatHistoryModal } from './ChatHistoryModal';
 import { ScheduleTimelineStrip } from './ScheduleTimelineStrip';
 
 interface DaySummaryViewProps {
@@ -37,6 +40,8 @@ interface DaySummaryViewProps {
   pauseKey?: string;
   sessionSeconds?: number;
   lootStatus?: LootStatus | null;
+  botLogs?: BotLogEntry[];
+  onClearBotLogs?: () => void;
   activeRoute?: RouteItem | null;
   scheduleStatus?: ScheduleStatus | null;
   scheduleSettings?: ScheduleSettings | null;
@@ -128,6 +133,8 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
   pauseKey = 'PAUSE',
   sessionSeconds = 0,
   lootStatus = null,
+  botLogs = [],
+  onClearBotLogs,
   activeRoute = null,
   scheduleStatus = null,
   scheduleSettings = null,
@@ -138,6 +145,7 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
   const isRu = language === 'ru';
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isSalesLogOpen, setIsSalesLogOpen] = useState(false);
+  const [isChatHistoryOpen, setIsChatHistoryOpen] = useState(false);
 
   // Terrain & AutoRoute Status (always subscribed, even when bot is not running)
   const [terrainStatus, setTerrainStatus] = useState<TerrainStatus | null>(initialTerrainStatus);
@@ -585,6 +593,19 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
 
           <div className="flex items-center gap-3">
             <SpecularButton
+              data-tour="summary-chat-history"
+              onClick={() => {
+                soundFx.playClick();
+                setIsChatHistoryOpen(true);
+              }}
+              className="h-7 px-2.5 rounded-lg flex items-center gap-1.5 cursor-pointer border border-black/10 dark:border-white/10 bg-transparent text-[11px] text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-all font-mono"
+              title={isRu ? 'Переписка бота за день' : 'Bot conversations for the day'}
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+              <span>{isRu ? 'История чата' : 'Chat history'}</span>
+            </SpecularButton>
+
+            <SpecularButton
               data-tour="summary-heatmap"
               onClick={() => {
                 soundFx.playClick();
@@ -960,8 +981,8 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                   </div>
                 ) : !terrainStatus && (!autoRouteStatus || autoRouteStatus.status === 'idle' || (autoRouteStatus.status === 'ready' && !showAutoRouteReady)) ? (
                   isBotRunning ? (
-                    <div className="py-14 flex flex-col items-center justify-center text-center font-mono select-none">
-                      <div className="w-full max-w-md flex flex-col items-center gap-2">
+                    <div className="py-6 flex flex-col items-center justify-center text-center font-mono select-none">
+                      <div className="w-full max-w-md flex flex-col items-center gap-1.5">
                         <div className="flex items-center gap-2 text-xs font-medium text-zinc-200">
                           <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
                           <span>{isRu ? 'Добычи пока нет' : 'No loot yet'}</span>
@@ -982,6 +1003,17 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                     </div>
                   )
                 ) : null)}
+
+                {/* Frameless Live Terminal Log Stream (below loot tables while bot is running) */}
+                {isBotRunning && (
+                  <BotTerminalLog
+                    logs={botLogs}
+                    isBotRunning={isBotRunning}
+                    isBotPaused={isBotPaused}
+                    language={language}
+                    onClear={onClearBotLogs}
+                  />
+                )}
               </div>
             ) : (
               /* PAST SESSION OR ALL DAY SUMMARY (frameless, no container boxes) */
@@ -1171,6 +1203,14 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
       <SalesLogModal
         isOpen={isSalesLogOpen}
         onClose={() => setIsSalesLogOpen(false)}
+        language={language}
+        date={selectedDate}
+      />
+
+      {/* Chat History Modal */}
+      <ChatHistoryModal
+        isOpen={isChatHistoryOpen}
+        onClose={() => setIsChatHistoryOpen(false)}
         language={language}
         date={selectedDate}
       />
