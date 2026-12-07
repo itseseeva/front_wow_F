@@ -176,6 +176,33 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
   const hasSessions = sessions.length > 0;
   const hasLiveOrPastSessions = hasSessions || showLiveTab;
 
+  const sessionTabsRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{ isDown: boolean; startX: number; startScrollLeft: number; moved: boolean }>({
+    isDown: false,
+    startX: 0,
+    startScrollLeft: 0,
+    moved: false,
+  });
+
+  useEffect(() => {
+    const el = sessionTabsRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta === 0) return;
+      e.preventDefault();
+      const step = e.deltaMode === 1 ? delta * 24 : delta;
+      el.scrollLeft += step;
+    };
+
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+    };
+  }, [hasLiveOrPastSessions]);
+
   // Active LIVE selection: when bot is running or scanning/building route, unless user explicitly selected a past session, LIVE is immediately open!
   const isSpecificPastSessionSelected = sessions.some((s) => s.session_id === selectedSessionId);
   const isLiveSelected = showLiveTab && !isSpecificPastSessionSelected;
@@ -674,9 +701,46 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
           </div>
         ) : (
           <div className="flex flex-col gap-6">
-            {/* 3. Chip Selector Row: frameless text tabs */}
-            <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 scrollbar-none font-mono text-xs border-b border-black/5 dark:border-white/5">
-              <div className="flex items-center gap-3 overflow-x-auto scrollbar-none">
+            {/* 3. Chip Selector Row: frameless text tabs (horizontal wheel & drag scroll) */}
+            <div
+              ref={sessionTabsRef}
+              onMouseDown={(e) => {
+                const el = sessionTabsRef.current;
+                if (!el || el.scrollWidth <= el.clientWidth) return;
+                dragStateRef.current = {
+                  isDown: true,
+                  startX: e.clientX,
+                  startScrollLeft: el.scrollLeft,
+                  moved: false,
+                };
+              }}
+              onMouseMove={(e) => {
+                const el = sessionTabsRef.current;
+                const d = dragStateRef.current;
+                if (!el || !d.isDown) return;
+                const dx = e.clientX - d.startX;
+                if (Math.abs(dx) > 4) {
+                  d.moved = true;
+                }
+                if (d.moved) {
+                  el.scrollLeft = d.startScrollLeft - dx;
+                }
+              }}
+              onMouseUp={() => {
+                dragStateRef.current.isDown = false;
+              }}
+              onMouseLeave={() => {
+                dragStateRef.current.isDown = false;
+              }}
+              onClickCapture={(e) => {
+                if (dragStateRef.current.moved) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  dragStateRef.current.moved = false;
+                }
+              }}
+              className="flex items-center gap-3 w-full min-w-0 overflow-x-auto pb-1 scrollbar-none font-mono text-xs border-b border-black/5 dark:border-white/5 select-none"
+            >
                 {showLiveTab && (
                   <button
                     type="button"
@@ -685,7 +749,7 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                       onSelectSessionId('live');
                       onSelectPassIndex(null);
                     }}
-                    className={`py-1 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
+                    className={`py-1 shrink-0 transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
                       isLiveSelected
                         ? 'text-zinc-950 dark:text-white font-semibold underline underline-offset-8 decoration-zinc-400 dark:decoration-zinc-400'
                         : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -716,7 +780,7 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                       onSelectSessionId('all');
                       onSelectPassIndex(null);
                     }}
-                    className={`py-1 transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                    className={`py-1 shrink-0 transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                       isAllDay
                         ? 'text-zinc-950 dark:text-white font-semibold underline underline-offset-8 decoration-zinc-400 dark:decoration-zinc-400'
                         : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -746,7 +810,7 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                         onSelectSessionId(s.session_id);
                         onSelectPassIndex(null);
                       }}
-                      className={`py-1 transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`py-1 shrink-0 transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                         isSelected
                           ? 'text-zinc-950 dark:text-white font-semibold underline underline-offset-8 decoration-zinc-400 dark:decoration-zinc-400'
                           : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
@@ -763,7 +827,6 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                     </button>
                   );
                 })}
-              </div>
             </div>
 
             {/* LIVE TELEMETRY VIEW (immediately open, no container boxes) */}
