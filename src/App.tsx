@@ -36,7 +36,7 @@ import {
 } from './types';
 import { soundFx } from './utils/audio';
 import { SpecularCard } from './components/ui/Specular';
-import { Crosshair, AlertTriangle, X, BarChart3, Clock, KeyRound } from 'lucide-react';
+import { Crosshair, AlertTriangle, X, BarChart3, Clock } from 'lucide-react';
 import { getPywebviewApi, isBridgeReady } from './utils/pywebviewBridge';
 import { DaySummaryView } from './components/DaySummaryView';
 import { LicenseModal } from './components/LicenseModal';
@@ -2290,21 +2290,6 @@ export const App: React.FC = () => {
         theme === 'dark' ? 'dark bg-[#09090b] text-zinc-100' : 'light bg-zinc-100/90 text-zinc-900'
       } font-sans select-none transition-colors duration-250`}
     >
-      {/* Global Error Banner */}
-      {globalError && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-red-950/95 border border-red-500/50 text-red-100 text-xs font-mono shadow-[0_12px_40px_rgba(239,68,68,0.35)] backdrop-blur-md animate-fadeIn select-none">
-          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-          <span>{globalError}</span>
-          <button
-            type="button"
-            onClick={() => setGlobalError(null)}
-            className="ml-2 text-red-400 hover:text-white p-0.5 rounded cursor-pointer transition-colors"
-            title={isRu ? 'Закрыть' : 'Close'}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
       {/* =========================================================================
           LEFT SIDEBAR: Sleek Stealth HUD (Responsive scalable width: 270px -> 410px)
           ========================================================================= */}
@@ -2352,45 +2337,43 @@ export const App: React.FC = () => {
           MAIN DYNAMIC VIEWPORT AREA (Expands proportionally on large/fullscreen monitors)
           ========================================================================= */}
       <div className="relative flex-1 h-full min-w-0 overflow-hidden flex flex-col">
-        {/* TOP BAR ROW: License banner above Start button + Top toolbar on the right */}
-        <div
-          className={`w-full shrink-0 flex flex-col items-end justify-center gap-2 px-4 sm:px-6 2xl:px-10 z-30 pointer-events-auto ${
-            licenseInfo?.enforced &&
-            (!licenseInfo.ok || (licenseInfo.ok && licenseInfo.daysLeft !== null && licenseInfo.daysLeft <= 3))
-              ? 'py-2.5'
-              : 'h-16 sm:h-20'
-          }`}
-        >
-          {licenseInfo?.enforced && !licenseInfo.ok && (
-            <div className="flex flex-wrap items-center justify-end gap-2.5 px-3.5 py-2 rounded-xl border border-red-500/45 bg-red-950/70 backdrop-blur-md text-red-100 text-xs font-mono max-w-full">
-              <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
-              <span className="leading-snug">{licenseInfo.why}</span>
+        {/* TOP BAR ROW: Notifications to the left of the top toolbar on the same row */}
+        <div className="w-full shrink-0 h-16 sm:h-20 flex items-center justify-end gap-3 px-4 sm:px-6 2xl:px-10 z-30 pointer-events-auto">
+          {globalError && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-red-950/90 border border-red-500/50 text-red-100 text-xs font-mono shadow-[0_8px_28px_rgba(239,68,68,0.3)] backdrop-blur-md animate-fadeIn select-none min-w-0">
+              <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+              <span className="truncate">{globalError}</span>
               <button
                 type="button"
-                onClick={() => {
-                  soundFx.playClick();
-                  setIsLicenseModalOpen(true);
-                }}
-                className="px-2.5 py-1 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                onClick={() => setGlobalError(null)}
+                className="ml-1 text-red-400 hover:text-white p-0.5 rounded cursor-pointer transition-colors shrink-0"
+                title={isRu ? 'Закрыть' : 'Close'}
               >
-                <KeyRound className="w-3 h-3" />
-                <span>{isRu ? 'Ввести код' : 'Enter code'}</span>
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          {licenseInfo?.enforced &&
+          {!globalError &&
+            licenseInfo?.enforced &&
             licenseInfo.ok &&
             licenseInfo.daysLeft !== null &&
             licenseInfo.daysLeft <= 3 && (
-              <div className="flex flex-wrap items-center justify-end gap-2.5 px-3.5 py-2 rounded-xl border border-amber-500/45 bg-amber-950/65 backdrop-blur-md text-amber-100 text-xs font-mono max-w-full">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setActiveTab('license');
+                }}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/45 bg-amber-950/65 hover:bg-amber-950/80 backdrop-blur-md text-amber-100 text-xs font-mono transition-colors cursor-pointer min-w-0"
+              >
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="leading-snug">
+                <span className="truncate">
                   {isRu
                     ? `Код кончается через ${licenseInfo.daysLeft} дн — продли подписку`
                     : `Access code expires in ${licenseInfo.daysLeft} d — renew subscription`}
                 </span>
-              </div>
+              </button>
             )}
 
           <StealthHUDTopToolbar

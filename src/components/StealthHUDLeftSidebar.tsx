@@ -172,9 +172,12 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
 
                     {item.id === 'license' && licenseInfo?.enforced && !licenseInfo.ok && (
                       <span
-                        className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.85)] shrink-0"
+                        className="relative flex h-2.5 w-2.5 shrink-0 mr-0.5"
                         title={licenseInfo.why}
-                      />
+                      >
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#ff1e1e] opacity-85" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#ff1a1a] shadow-[0_0_10px_rgba(255,26,26,0.95)]" />
+                      </span>
                     )}
                     {item.id === 'license' &&
                       licenseInfo?.enforced &&
@@ -182,13 +185,16 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
                       licenseInfo.daysLeft !== null &&
                       licenseInfo.daysLeft <= 3 && (
                         <span
-                          className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)] shrink-0"
+                          className="relative flex h-2.5 w-2.5 shrink-0 mr-0.5"
                           title={
                             isRu
                               ? `Код кончается через ${licenseInfo.daysLeft} дн`
                               : `Expires in ${licenseInfo.daysLeft} d`
                           }
-                        />
+                        >
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                        </span>
                       )}
                   </div>
                 </button>
