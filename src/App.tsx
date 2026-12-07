@@ -32,12 +32,15 @@ import {
   DebuffStep,
   BotLogEntry,
   BotLogLevel,
+  LicenseInfo,
 } from './types';
 import { soundFx } from './utils/audio';
 import { SpecularCard } from './components/ui/Specular';
-import { Crosshair, AlertTriangle, X, BarChart3, Clock } from 'lucide-react';
+import { Crosshair, AlertTriangle, X, BarChart3, Clock, KeyRound } from 'lucide-react';
 import { getPywebviewApi, isBridgeReady } from './utils/pywebviewBridge';
 import { DaySummaryView } from './components/DaySummaryView';
+import { LicenseModal } from './components/LicenseModal';
+import { LicenseView } from './components/LicenseView';
 import {
   getMockCalendarMonth,
   getMockDay,
@@ -408,6 +411,39 @@ export const App: React.FC = () => {
   const [liveTerrainStatus, setLiveTerrainStatus] = useState<TerrainStatus | null>(null);
   const [helpModalSection, setHelpModalSection] = useState<HelpSectionId | null>(null);
   const [activeTourSection, setActiveTourSection] = useState<TourSectionId | null>(null);
+  const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
+  const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
+
+  const fetchLicenseInfo = useCallback(async () => {
+    try {
+      const api = await getPywebviewApi();
+      if (api?.get_license) {
+        const res = await api.get_license();
+        if (res && typeof res === 'object') {
+          setLicenseInfo(res);
+        }
+      } else if (!isBridgeReady() && !window.pywebview) {
+        setLicenseInfo({
+          enforced: false,
+          ok: true,
+          why: 'Проверка кода выключена (запуск из исходников)',
+          daysLeft: null,
+          paidUntil: null,
+          code: '',
+        });
+      }
+    } catch (err) {
+      console.warn('get_license error:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLicenseInfo();
+    const intervalId = setInterval(() => {
+      fetchLicenseInfo();
+    }, 60_000);
+    return () => clearInterval(intervalId);
+  }, [fetchLicenseInfo]);
 
   useEffect(() => {
     if (!globalError) return;
@@ -2303,9 +2339,12 @@ export const App: React.FC = () => {
         theme={theme}
         isBotRunning={isBotRunning}
         lootStatus={lootStatus}
+        licenseInfo={licenseInfo}
         onOpenSectionHelp={(sectionId) => {
           setActiveTab(sectionId);
-          setActiveTourSection(sectionId as TourSectionId);
+          if (sectionId !== 'license') {
+            setActiveTourSection(sectionId as TourSectionId);
+          }
         }}
       />
 
@@ -2313,8 +2352,47 @@ export const App: React.FC = () => {
           MAIN DYNAMIC VIEWPORT AREA (Expands proportionally on large/fullscreen monitors)
           ========================================================================= */}
       <div className="relative flex-1 h-full min-w-0 overflow-hidden flex flex-col">
-        {/* TOP BAR ROW: Dedicated header row holding the top toolbar cleanly on the right */}
-        <div className="w-full shrink-0 h-16 sm:h-20 flex items-center justify-end px-4 sm:px-6 2xl:px-10 z-30 pointer-events-auto">
+        {/* TOP BAR ROW: License banner above Start button + Top toolbar on the right */}
+        <div
+          className={`w-full shrink-0 flex flex-col items-end justify-center gap-2 px-4 sm:px-6 2xl:px-10 z-30 pointer-events-auto ${
+            licenseInfo?.enforced &&
+            (!licenseInfo.ok || (licenseInfo.ok && licenseInfo.daysLeft !== null && licenseInfo.daysLeft <= 3))
+              ? 'py-2.5'
+              : 'h-16 sm:h-20'
+          }`}
+        >
+          {licenseInfo?.enforced && !licenseInfo.ok && (
+            <div className="flex flex-wrap items-center justify-end gap-2.5 px-3.5 py-2 rounded-xl border border-red-500/45 bg-red-950/70 backdrop-blur-md text-red-100 text-xs font-mono max-w-full">
+              <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+              <span className="leading-snug">{licenseInfo.why}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  setIsLicenseModalOpen(true);
+                }}
+                className="px-2.5 py-1 rounded-lg border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              >
+                <KeyRound className="w-3 h-3" />
+                <span>{isRu ? 'Ввести код' : 'Enter code'}</span>
+              </button>
+            </div>
+          )}
+
+          {licenseInfo?.enforced &&
+            licenseInfo.ok &&
+            licenseInfo.daysLeft !== null &&
+            licenseInfo.daysLeft <= 3 && (
+              <div className="flex flex-wrap items-center justify-end gap-2.5 px-3.5 py-2 rounded-xl border border-amber-500/45 bg-amber-950/65 backdrop-blur-md text-amber-100 text-xs font-mono max-w-full">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="leading-snug">
+                  {isRu
+                    ? `Код кончается через ${licenseInfo.daysLeft} дн — продли подписку`
+                    : `Access code expires in ${licenseInfo.daysLeft} d — renew subscription`}
+                </span>
+              </div>
+            )}
+
           <StealthHUDTopToolbar
             language={language}
             onToggleLanguage={() => setLanguage((l) => (l === 'ru' ? 'en' : 'ru'))}
@@ -2488,6 +2566,8 @@ export const App: React.FC = () => {
                   theme={theme}
                   onThemeChange={setTheme}
                   onToast={(msg) => setScheduleToast(msg)}
+                  licenseInfo={licenseInfo}
+                  onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
                 />
               </div>
             </div>
@@ -2519,6 +2599,18 @@ export const App: React.FC = () => {
                 initialAutoRouteStatus={liveAutoRouteStatus}
                 initialTerrainStatus={liveTerrainStatus}
                 onStopBot={handleToggleBot}
+              />
+            </div>
+          )}
+
+          {/* 6. LICENSE VIEW: Dedicated Access Code Section */}
+          {activeTab === 'license' && (
+            <div className="w-full p-4 sm:p-6 2xl:p-10 pt-2 sm:pt-4 pb-16 flex flex-col justify-start animate-assemble">
+              <LicenseView
+                licenseInfo={licenseInfo}
+                onLicenseUpdated={(updated) => setLicenseInfo(updated)}
+                onRefreshLicense={fetchLicenseInfo}
+                language={language}
               />
             </div>
           )}
@@ -2554,6 +2646,15 @@ export const App: React.FC = () => {
         activeSection={activeTourSection}
         onClose={() => setActiveTourSection(null)}
         language={language}
+      />
+
+      {/* Access Code / License Activation Modal */}
+      <LicenseModal
+        isOpen={isLicenseModalOpen}
+        onClose={() => setIsLicenseModalOpen(false)}
+        language={language}
+        licenseInfo={licenseInfo}
+        onLicenseUpdated={(updated) => setLicenseInfo(updated)}
       />
     </div>
   );

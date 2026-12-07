@@ -7,13 +7,14 @@ import {
   CalendarClock,
   HelpCircle,
   Coins,
+  KeyRound,
 } from 'lucide-react';
 import { soundFx } from '../utils/audio';
-import { CalendarMonthResponse, LootStatus } from '../types';
+import { CalendarMonthResponse, LootStatus, LicenseInfo } from '../types';
 import { CalendarMonthView } from './CalendarMonthView';
 import { MoneyBadge } from '../utils/money';
 
-export type NavTab = 'routes' | 'rotation' | 'schedule' | 'loot' | 'summary' | 'settings';
+export type NavTab = 'routes' | 'rotation' | 'schedule' | 'loot' | 'summary' | 'settings' | 'license';
 
 export interface RouteItem {
   id: string;
@@ -50,6 +51,7 @@ interface StealthHUDLeftSidebarProps {
   theme?: 'dark' | 'light';
   isBotRunning?: boolean;
   lootStatus?: LootStatus | null;
+  licenseInfo?: LicenseInfo | null;
 }
 
 export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
@@ -68,6 +70,7 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
   language,
   isBotRunning,
   lootStatus,
+  licenseInfo,
 }) => {
   const isRu = language === 'ru';
 
@@ -83,6 +86,7 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
     { id: 'loot', labelRu: 'Лут', labelEn: 'Loot', icon: Coins },
     { id: 'summary', labelRu: 'Статистика', labelEn: 'Statistics', icon: BarChart3 },
     { id: 'settings', labelRu: 'Настройки', labelEn: 'Settings', icon: SlidersHorizontal },
+    { id: 'license', labelRu: 'Код доступа', labelEn: 'Access code', icon: KeyRound },
   ];
 
   return (
@@ -155,7 +159,7 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
                   </div>
 
                   {/* Text Label: Always visible and pinned */}
-                  <div className="flex items-center ml-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 ml-3 min-w-0 flex-1">
                     <span
                       className={`font-mono text-sm tracking-wide whitespace-nowrap truncate transition-colors duration-150 ${
                         isActive
@@ -165,6 +169,27 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
                     >
                       {isRu ? item.labelRu : item.labelEn}
                     </span>
+
+                    {item.id === 'license' && licenseInfo?.enforced && !licenseInfo.ok && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.85)] shrink-0"
+                        title={licenseInfo.why}
+                      />
+                    )}
+                    {item.id === 'license' &&
+                      licenseInfo?.enforced &&
+                      licenseInfo.ok &&
+                      licenseInfo.daysLeft !== null &&
+                      licenseInfo.daysLeft <= 3 && (
+                        <span
+                          className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)] shrink-0"
+                          title={
+                            isRu
+                              ? `Код кончается через ${licenseInfo.daysLeft} дн`
+                              : `Expires in ${licenseInfo.daysLeft} d`
+                          }
+                        />
+                      )}
                   </div>
                 </button>
               );
@@ -355,6 +380,22 @@ export const StealthHUDLeftSidebar: React.FC<StealthHUDLeftSidebarProps> = ({
                 <span>{isRu ? 'Как это работает' : 'How it works'}</span>
               </button>
             )}
+          </div>
+        )}
+
+        {/* 6. License Sidebar Overview */}
+        {activeTab === 'license' && (
+          <div className="flex flex-col gap-2.5 animate-fadeIn">
+            <span className="text-xs font-mono font-medium text-zinc-600 dark:text-zinc-400 pt-1">
+              {isRu ? 'Код доступа' : 'Access code'}
+            </span>
+            <div className="p-3 bg-transparent border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] rounded-lg text-xs space-y-2 text-zinc-600 dark:text-zinc-500 transition-all">
+              <p className="leading-relaxed">
+                {isRu
+                  ? 'Активация кода доступа, проверка срока действия и привязки подписки.'
+                  : 'Access code activation, expiration check, and subscription binding.'}
+              </p>
+            </div>
           </div>
         )}
       </div>

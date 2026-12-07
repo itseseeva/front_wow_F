@@ -118,6 +118,15 @@ export interface ChatHistoryResponse {
   entries: ChatHistoryEntry[];      // по времени, от старых к новым
 }
 
+export interface LicenseInfo {
+  enforced: boolean;        // true — проверка кода включена (сборка для покупателя); false — запуск из исходников
+  ok: boolean;              // можно играть
+  why: string;              // причина по-русски, показать как есть («код действует до 06.01.2027 14:00», «код привязан к другому компьютеру — …»)
+  daysLeft: number | null;  // сколько полных дней осталось; null — кода нет
+  paidUntil: number | null; // конец подписки, секунды Unix
+  code: string;             // начало введённого кода «ABCDE-…» или ""
+}
+
 export interface LootStatus {
   items: LootRow[];
   earned_copper: number | null;
@@ -601,6 +610,10 @@ declare global {
 
         // Live Bot Logs API
         get_logs?(): Promise<{ ok: boolean; logs?: BotLogEntry[] }>;
+
+        // License / Access Code API
+        get_license?(): Promise<LicenseInfo>;
+        activate_license?(code: string): Promise<LicenseInfo & { ok: boolean; why: string }>;  // до 10 с — ждёт сервер
       };
     };
   }

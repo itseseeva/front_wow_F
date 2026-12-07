@@ -9,8 +9,9 @@ import {
   Loader2,
   Keyboard,
   ArrowUpRight,
+  KeyRound,
 } from 'lucide-react';
-import { AppSettings, ScheduleSettings, PriceStatus, AuctionRuleset } from '../types';
+import { AppSettings, ScheduleSettings, PriceStatus, AuctionRuleset, LicenseInfo } from '../types';
 import { Language, Theme } from '../utils/i18n';
 import { SpecularCard, SpecularButton } from './ui/Specular';
 import { DEFAULT_SCHEDULE_SETTINGS } from '../data/mockSchedule';
@@ -48,6 +49,8 @@ interface SettingsViewProps {
   theme?: Theme;
   onThemeChange?: (theme: Theme) => void;
   onToast?: (msg: string) => void;
+  licenseInfo?: LicenseInfo | null;
+  onOpenLicenseModal?: () => void;
 }
 
 // Convert keyboard event to clean physical game key format
@@ -146,6 +149,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onNavigateToSchedule,
   language = 'ru',
   onToast,
+  licenseInfo = null,
+  onOpenLicenseModal,
 }) => {
   const isRu = language === 'ru';
   const [activeSubTab, setActiveSubTab] = useState<SettingsSubTab>(readSavedSettingsTab);
@@ -481,6 +486,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 w-full select-none text-zinc-900 dark:text-zinc-100 font-sans pb-24">
+      {/* License / Access Code Status Row */}
+      {licenseInfo && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-black/[0.08] dark:border-white/[0.08] font-mono text-xs">
+          {!licenseInfo.enforced ? (
+            <div className="flex items-center gap-2 text-zinc-500">
+              <KeyRound className="w-3.5 h-3.5 shrink-0 text-zinc-500" strokeWidth={1.5} />
+              <span>
+                {isRu
+                  ? 'Проверка кода выключена (запуск из исходников)'
+                  : 'Access code check disabled (running from source)'}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <KeyRound
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    !licenseInfo.ok
+                      ? 'text-red-500 dark:text-rose-400'
+                      : licenseInfo.daysLeft !== null && licenseInfo.daysLeft <= 3
+                      ? 'text-amber-500 dark:text-amber-400'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                  strokeWidth={1.5}
+                />
+                <span className="text-zinc-700 dark:text-zinc-300 truncate">
+                  {licenseInfo.code ? (
+                    <>
+                      {isRu ? 'Код доступа: ' : 'Access code: '}
+                      <strong className="text-zinc-950 dark:text-white font-semibold">
+                        {licenseInfo.code}
+                      </strong>
+                      {licenseInfo.daysLeft !== null && (
+                        <span
+                          className={
+                            licenseInfo.daysLeft <= 3
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-zinc-500 dark:text-zinc-400'
+                          }
+                        >
+                          {isRu
+                            ? ` · осталось ${licenseInfo.daysLeft} дн`
+                            : ` · ${licenseInfo.daysLeft} d left`}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {isRu ? 'Код доступа: ' : 'Access code: '}
+                      <span className="text-red-500 dark:text-rose-400">
+                        {licenseInfo.why || (isRu ? 'не задан' : 'not set')}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+
+              {onOpenLicenseModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    onOpenLicenseModal();
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-black/15 dark:border-white/15 bg-transparent hover:bg-black/5 dark:hover:bg-white/10 text-[11px] text-zinc-700 dark:text-zinc-200 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+                >
+                  {licenseInfo.ok
+                    ? isRu
+                      ? 'Сменить код'
+                      : 'Change code'
+                    : isRu
+                    ? 'Ввести код'
+                    : 'Enter code'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {/* =========================================================================
           GAME-STYLE TOP CATEGORY BAR (Strict underline + icons)
           ========================================================================= */}
