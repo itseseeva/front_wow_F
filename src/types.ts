@@ -610,6 +610,7 @@ declare global {
 
         // Live Bot Logs API
         get_logs?(): Promise<{ ok: boolean; logs?: BotLogEntry[] }>;
+        collect_logs?(): Promise<{ ok: boolean; path: string | null; error: string | null }>;
 
         // License / Access Code API
         get_license?(): Promise<LicenseInfo>;

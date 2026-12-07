@@ -413,6 +413,16 @@ export const App: React.FC = () => {
   const [activeTourSection, setActiveTourSection] = useState<TourSectionId | null>(null);
   const [licenseInfo, setLicenseInfo] = useState<LicenseInfo | null>(null);
   const [isLicenseModalOpen, setIsLicenseModalOpen] = useState<boolean>(false);
+  const [isCollectingLogs, setIsCollectingLogs] = useState<boolean>(false);
+  const [logsToast, setLogsToast] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!logsToast) return;
+    const timer = setTimeout(() => {
+      setLogsToast(null);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [logsToast]);
 
   const fetchLicenseInfo = useCallback(async () => {
     try {
@@ -2284,6 +2294,61 @@ export const App: React.FC = () => {
   const isRu = language === 'ru';
   const activeRoute = routes.find((r) => r.active) || null;
 
+  const handleCollectLogs = useCallback(async () => {
+    if (isCollectingLogs) return;
+    setIsCollectingLogs(true);
+    try {
+      const api = await getPywebviewApi();
+      let res: { ok: boolean; path: string | null; error: string | null };
+
+      if (api?.collect_logs) {
+        res = await api.collect_logs();
+      } else if (!isBridgeReady() && !window.pywebview) {
+        await new Promise((r) => setTimeout(r, 800));
+        res = {
+          ok: true,
+          path: 'C:\\Users\\you\\Desktop\\EZF логи 2026-12-07 19-30.zip',
+          error: null,
+        };
+      } else {
+        res = {
+          ok: false,
+          path: null,
+          error: isRu
+            ? 'Метод сбора логов недоступен в текущей версии бэкенда'
+            : 'Log collection is unavailable in the current backend version',
+        };
+      }
+
+      if (res?.ok) {
+        const rawPath = res.path || '';
+        const fileName = rawPath.split('\\').pop()?.split('/').pop() || rawPath;
+        setLogsToast({
+          ok: true,
+          text: isRu
+            ? `Логи собраны: ${fileName} — на рабочем столе. Отправь этот файл.`
+            : `Logs collected: ${fileName} — on the desktop. Send this file.`,
+        });
+      } else {
+        setLogsToast({
+          ok: false,
+          text:
+            res?.error ||
+            (isRu ? 'Не удалось собрать архив логов' : 'Failed to collect logs archive'),
+        });
+      }
+    } catch (err: any) {
+      setLogsToast({
+        ok: false,
+        text:
+          err?.message ||
+          (isRu ? 'Не удалось собрать архив логов' : 'Failed to collect logs archive'),
+      });
+    } finally {
+      setIsCollectingLogs(false);
+    }
+  }, [isCollectingLogs, isRu]);
+
   return (
     <div
       className={`relative w-screen h-screen overflow-hidden flex flex-row ${
@@ -2386,7 +2451,8 @@ export const App: React.FC = () => {
             isBotPaused={isBotPaused}
             pauseKey={settings.pauseKey}
             onToggleBot={handleToggleBot}
-            onExport={handleExportJson}
+            onCollectLogs={handleCollectLogs}
+            isCollectingLogs={isCollectingLogs}
             onOpenSettings={() => setActiveTab('settings')}
             onOpenStats={handleOpenStats}
           />
@@ -2609,6 +2675,38 @@ export const App: React.FC = () => {
             type="button"
             onClick={() => setScheduleToast(null)}
             className="ml-2 text-zinc-400 hover:text-zinc-950 dark:hover:text-white p-0.5 rounded cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Floating Collect Logs Toast Notification */}
+      {logsToast && (
+        <div
+          className={`fixed ${
+            scheduleToast ? 'bottom-20' : 'bottom-6'
+          } right-6 z-50 px-4 py-2.5 rounded-xl backdrop-blur-md text-xs font-mono flex items-center gap-2.5 animate-fadeIn max-w-md ${
+            logsToast.ok
+              ? 'border border-black/15 dark:border-white/15 bg-white/95 dark:bg-zinc-900/95 shadow-lg text-zinc-950 dark:text-white'
+              : 'border border-red-500/50 bg-red-950/95 shadow-[0_12px_40px_rgba(239,68,68,0.35)] text-red-100'
+          }`}
+        >
+          {logsToast.ok ? (
+            <span className="w-2 h-2 rounded-full bg-zinc-950 dark:bg-white animate-pulse shrink-0" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+          )}
+          <span className="leading-snug">{logsToast.text}</span>
+          <button
+            type="button"
+            onClick={() => setLogsToast(null)}
+            className={`ml-2 p-0.5 rounded cursor-pointer shrink-0 transition-colors ${
+              logsToast.ok
+                ? 'text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                : 'text-red-400 hover:text-white'
+            }`}
+            title={isRu ? 'Закрыть' : 'Close'}
           >
             <X className="w-3.5 h-3.5" />
           </button>

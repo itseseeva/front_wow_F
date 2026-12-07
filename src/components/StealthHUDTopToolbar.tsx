@@ -1,4 +1,4 @@
-import { Sun, Moon, Download, SlidersHorizontal, BarChart3 } from 'lucide-react';
+import { Sun, Moon, FileArchive, SlidersHorizontal, BarChart3 } from 'lucide-react';
 import { SpecularButton } from './ui/Specular';
 import { soundFx } from '../utils/audio';
 interface StealthHUDTopToolbarProps {
@@ -11,7 +11,8 @@ interface StealthHUDTopToolbarProps {
   isBotPaused?: boolean;
   pauseKey?: string;
   onToggleBot: () => void;
-  onExport: () => void;
+  onCollectLogs: () => void;
+  isCollectingLogs?: boolean;
   onOpenSettings: () => void;
   onOpenStats?: () => void;
   className?: string;
@@ -27,7 +28,8 @@ export const StealthHUDTopToolbar: React.FC<StealthHUDTopToolbarProps> = ({
   isBotPaused = false,
   pauseKey = 'PAUSE',
   onToggleBot,
-  onExport,
+  onCollectLogs,
+  isCollectingLogs = false,
   onOpenSettings,
   onOpenStats,
   className = '',
@@ -141,17 +143,27 @@ export const StealthHUDTopToolbar: React.FC<StealthHUDTopToolbarProps> = ({
         </button>
       )}
 
-      {/* 6. Download Tray Icon */}
+      {/* 6. Collect Logs Archive Icon */}
       <button
         type="button"
+        disabled={isCollectingLogs}
         onClick={() => {
+          if (isCollectingLogs) return;
           soundFx.playClick();
-          onExport();
+          onCollectLogs();
         }}
-        className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors p-1 rounded active:scale-95"
-        title={isRu ? 'Экспорт конфигурации JSON' : 'Export JSON configuration'}
+        className="text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white cursor-pointer transition-colors p-1 rounded active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center"
+        title={
+          isRu
+            ? 'Собрать логи в архив на рабочий стол — отправь его, если что-то сломалось'
+            : 'Collect logs into a zip on the desktop — send it if something broke'
+        }
       >
-        <Download className="w-3.5 h-3.5 stroke-[1.5]" />
+        {isCollectingLogs ? (
+          <span className="w-3.5 h-3.5 rounded-full border-[1.5px] border-zinc-400/30 border-t-zinc-400 animate-spin block shrink-0" />
+        ) : (
+          <FileArchive className="w-3.5 h-3.5 stroke-[1.5]" />
+        )}
       </button>
 
       {/* 7. Settings */}
