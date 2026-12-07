@@ -25,6 +25,7 @@ export interface AppSettings {
   startStopKey?: string;
   interactKey?: string;
   clearTargetKey?: string;
+  reloadKey?: string;
   pauseKey?: string;
   herbSearchKey?: string;
   oreSearchKey?: string;

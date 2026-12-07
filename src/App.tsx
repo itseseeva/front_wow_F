@@ -488,6 +488,7 @@ export const App: React.FC = () => {
     let startStop = 'F5';
     let interact = 'G';
     let clearTarget = language === 'en' ? "'" : 'Э';
+    let reloadKey = 'F13';
     let pause = 'PAUSE';
     let herbSearch = 'F9';
     let oreSearch = 'F10';
@@ -513,6 +514,9 @@ export const App: React.FC = () => {
               : language === 'ru' && parsed.clearTargetKey === "'"
               ? 'Э'
               : parsed.clearTargetKey;
+        }
+        if (parsed.reloadKey !== undefined) {
+          reloadKey = String(parsed.reloadKey).toUpperCase();
         }
         if (parsed.pauseKey) pause = parsed.pauseKey;
         if (parsed.herbSearchKey !== undefined) herbSearch = parsed.herbSearchKey;
@@ -540,6 +544,7 @@ export const App: React.FC = () => {
       startStopKey: startStop,
       interactKey: interact,
       clearTargetKey: clearTarget,
+      reloadKey,
       pauseKey: pause,
       herbSearchKey: herbSearch,
       oreSearchKey: oreSearch,
@@ -740,6 +745,7 @@ export const App: React.FC = () => {
           startStopKey: customSettings.startStopKey || 'F5',
           interactKey: customSettings.interactKey || 'G',
           clearTargetKey: customSettings.clearTargetKey || (language === 'en' ? "'" : 'Э'),
+          reloadKey: customSettings.reloadKey !== undefined ? String(customSettings.reloadKey).toUpperCase() : 'F13',
           pauseKey: customSettings.pauseKey || 'PAUSE',
           herbSearchKey: customSettings.herbSearchKey !== undefined ? customSettings.herbSearchKey : 'F9',
           oreSearchKey: customSettings.oreSearchKey !== undefined ? customSettings.oreSearchKey : 'F10',
@@ -952,6 +958,10 @@ export const App: React.FC = () => {
                     if (activeLang === 'ru' && raw === "'") return 'Э';
                     return raw;
                   })(),
+                  reloadKey:
+                    parsed.settings.reloadKey !== undefined
+                      ? String(parsed.settings.reloadKey).toUpperCase()
+                      : (prev.reloadKey ?? 'F13'),
                   pauseKey: parsed.settings.pauseKey ?? prev.pauseKey,
                   herbSearchKey: parsed.settings.herbSearchKey ?? prev.herbSearchKey,
                   oreSearchKey: parsed.settings.oreSearchKey ?? prev.oreSearchKey,

@@ -60,8 +60,11 @@ const getPhysicalKeyFromEvent = (e: KeyboardEvent): string | null => {
   if (e.key === 'Backspace' || e.key === 'Delete') return '';
 
   if (e.key === 'Tab') return 'TAB';
-  if (/^F([1-9]|1[0-2])$/i.test(e.key)) {
+  if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(e.key)) {
     return e.key.toUpperCase();
+  }
+  if (/^F([1-9]|1[0-9]|2[0-4])$/i.test(e.code)) {
+    return e.code.toUpperCase();
   }
 
   if (e.key === 'PageUp' || e.code === 'PageUp') return 'PAGEUP';
@@ -156,6 +159,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<SettingsSubTab>(readSavedSettingsTab);
   const [capturingId, setCapturingId] = useState<keyof AppSettings | null>(null);
   const [clearTargetError, setClearTargetError] = useState(false);
+  const [reloadKeyError, setReloadKeyError] = useState(false);
   const [priceStatus, setPriceStatus] = useState<PriceStatus | null>(null);
   const [isPriceLoading, setIsPriceLoading] = useState(false);
 
@@ -273,9 +277,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       const isSearchBind = capturingId === 'herbSearchKey' || capturingId === 'oreSearchKey';
       const isClearTargetBind = capturingId === 'clearTargetKey';
+      const isReloadKeyBind = capturingId === 'reloadKey';
 
-      // Clear target bind: single key only, no modifiers, not Esc/Enter/Tab/Space
-      if (isClearTargetBind) {
+      // Clear target & reload UI binds: single key only, no modifiers, not Esc/Enter/Tab/Space
+      if (isClearTargetBind || isReloadKeyBind) {
         const hasModifier =
           e.ctrlKey ||
           e.shiftKey ||
@@ -294,7 +299,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           e.code === 'Space';
 
         if (hasModifier || isForbiddenKey) {
-          setClearTargetError(true);
+          if (isClearTargetBind) setClearTargetError(true);
+          if (isReloadKeyBind) setReloadKeyError(true);
           setCapturingId(null);
           return;
         }
@@ -303,6 +309,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       // Backspace or Delete clears the bind (value '')
       if (e.key === 'Backspace' || e.key === 'Delete') {
         if (isClearTargetBind) setClearTargetError(false);
+        if (isReloadKeyBind) setReloadKeyError(false);
         onSettingsChange({
           ...settings,
           [capturingId]: '',
@@ -335,9 +342,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
 
       if (isClearTargetBind) setClearTargetError(false);
+      if (isReloadKeyBind) setReloadKeyError(false);
       onSettingsChange({
         ...settings,
-        [capturingId]: keyName,
+        [capturingId]: isReloadKeyBind ? keyName.toUpperCase() : keyName,
       });
 
       setCapturingId(null);
@@ -356,12 +364,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     soundFx.playClick();
     setCapturingId(null);
     setClearTargetError(false);
+    setReloadKeyError(false);
     onSettingsChange({
       ...settings,
       previousTargetKey: 'H',
       startStopKey: 'F5',
       interactKey: 'G',
       clearTargetKey: isRu ? 'Э' : "'",
+      reloadKey: 'F13',
       pauseKey: 'PAUSE',
       herbSearchKey: 'F9',
       oreSearchKey: 'F10',
@@ -455,6 +465,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           hintRu: 'Одна клавиша без Ctrl/Shift. Её назначает аддон при входе в игру; поменял — /reload в игре.',
           hintEn: 'Single key, no Ctrl/Shift. The addon binds it on login; changed it — /reload in game.',
           defaultVal: isRu ? 'Э' : "'",
+        },
+        {
+          id: 'reloadKey',
+          nameRu: 'Перезагрузка интерфейса',
+          nameEn: 'Reload UI',
+          hintRu: 'Одна клавиша без Ctrl/Shift. Аддон назначает её при входе в игру, бот жмёт её вместо /reload в чате (работает при любой раскладке). По умолчанию F13 — её нет на обычной клавиатуре, поэтому она ни с чем не пересечётся.',
+          hintEn: 'Single key, no Ctrl/Shift. The addon binds it on login; the bot presses it instead of typing /reload (works with any keyboard layout). Default F13 — it is not on regular keyboards, so it never clashes.',
+          defaultVal: 'F13',
         },
       ],
     },
@@ -688,13 +706,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               </span>
                             </div>
 
-                            <div className="relative shrink-0 ml-auto flex items-center">
+                            <div className="relative shrink-0 ml-auto flex items-center gap-2">
+                              {item.id === 'reloadKey' && (
+                                <SpecularButton
+                                  onClick={() => {
+                                    soundFx.playClick();
+                                    setCapturingId(null);
+                                    setReloadKeyError(false);
+                                    onSettingsChange({
+                                      ...settings,
+                                      reloadKey: 'F13',
+                                    });
+                                    if (onToast) {
+                                      onToast('[F13]');
+                                    }
+                                  }}
+                                  className="h-8 px-2.5 rounded-lg border border-black/10 dark:border-white/10 hover:border-black/25 dark:hover:border-white/25 bg-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer text-[11px] font-mono whitespace-nowrap shrink-0"
+                                  title={isRu ? 'Поставить F13 по умолчанию' : 'Reset to default F13'}
+                                >
+                                  {isRu ? 'по умолчанию (F13)' : 'default (F13)'}
+                                </SpecularButton>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => {
                                   soundFx.playClick();
                                   if (item.id === 'clearTargetKey') {
                                     setClearTargetError(false);
+                                  }
+                                  if (item.id === 'reloadKey') {
+                                    setReloadKeyError(false);
                                   }
                                   setCapturingId(isCapturing ? null : item.id);
                                 }}
@@ -718,6 +760,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <p className="text-xs text-red-400 font-mono mt-1.5">
                               {isRu
                                 ? 'Нужна одна клавиша без Ctrl/Shift, не Esc/Enter/Tab/ пробел'
+                                : 'Single key without Ctrl/Shift, not Esc/Enter/Tab/Space'}
+                            </p>
+                          )}
+
+                          {item.id === 'reloadKey' && reloadKeyError && (
+                            <p className="text-xs text-red-400 font-mono mt-1.5">
+                              {isRu
+                                ? 'Только одна клавиша без Ctrl/Shift, не Esc/Enter/Tab/пробел'
                                 : 'Single key without Ctrl/Shift, not Esc/Enter/Tab/Space'}
                             </p>
                           )}
