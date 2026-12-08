@@ -162,6 +162,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [reloadKeyError, setReloadKeyError] = useState(false);
   const [priceStatus, setPriceStatus] = useState<PriceStatus | null>(null);
   const [isPriceLoading, setIsPriceLoading] = useState(false);
+  const [manualAuctionOpen, setManualAuctionOpen] = useState(false);
 
   const handleSelectSubTab = useCallback((tab: SettingsSubTab) => {
     soundFx.playClick();
@@ -225,24 +226,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       window.removeEventListener('wowbot:prices', handlePrices);
     };
   }, []);
-
-  const getHouseSourceText = () => {
-    if (!priceStatus) return '';
-    const note = priceStatus.who?.note || '';
-    const houseId = priceStatus.house_id ?? settings.auctionHouseId ?? '';
-
-    if (priceStatus.house_source === 'auto') {
-      return isRu
-        ? `Определён по игре: ${note} — аукцион №${houseId}`
-        : `Determined by game: ${note} — auction #${houseId}`;
-    }
-    if (priceStatus.house_source === 'settings') {
-      return isRu
-        ? `Выбран вручную: №${houseId}`
-        : `Manually selected: #${houseId}`;
-    }
-    return note;
-  };
 
   const handleRefreshPrices = async () => {
     setIsPriceLoading(true);
@@ -446,16 +429,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           id: 'previousTargetKey',
           nameRu: 'Предыдущая цель',
           nameEn: 'Previous Target',
-          hintRu: 'В игре: Параметры → Управление → Выбор цели → «Предыдущая цель»',
-          hintEn: 'In game: Options → Controls → Targeting → Target Last Target',
+          hintRu: 'В игре: Esc → Параметры → Игровой процесс → Назначение клавиш → блок «Выбор цели» → «Выбрать последнюю цель» (быстрее — впиши «последн» в поиск вверху окна). Не путать с «Предыдущий противник».',
+          hintEn: 'In game: Esc → Options → Gameplay → Keybindings → Targeting → "Target Last Target" (or type "last target" in the search box). Not "Target Previous Enemy".',
           defaultVal: 'H',
         },
         {
           id: 'interactKey',
           nameRu: 'Взаимодействие с целью',
           nameEn: 'Interact With Target',
-          hintRu: 'В игре: Параметры → Управление → Выбор цели → «Взаимодействие с целью»',
-          hintEn: 'In game: Options → Controls → Targeting → Interact With Target',
+          hintRu: 'В игре: Esc → Параметры → Игровой процесс → Управление → «Взаимодействовать с целью» (галочка «Включить клавишу взаимодействия» выше должна стоять).',
+          hintEn: 'In game: Esc → Options → Gameplay → Controls → "Interact With Target" (the "Enable Interact Key" checkbox above must be on).',
           defaultVal: 'G',
         },
         {
@@ -1046,50 +1029,171 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </SpecularCard>
           ) : (
             <SpecularCard className="p-4 sm:p-5 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent flex flex-col gap-4 font-mono">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs sm:text-sm font-medium text-zinc-950 dark:text-white">
-                    {isRu ? 'Аукционный дом' : 'Auction House'}
-                  </span>
-                  <span className="text-[11px] text-zinc-500">
-                    {isRu ? 'Регион: ' : 'Region: '}
-                    <strong className="text-zinc-800 dark:text-zinc-200 uppercase font-semibold">
-                      {priceStatus.region || '—'}
-                    </strong>
-                  </span>
-                </div>
+              {(() => {
+                const isManualHouse = settings.auctionHouseId != null;
+                const showManualAuction = isManualHouse || manualAuctionOpen;
+                const note = priceStatus.who?.note?.trim() || '';
+                const houseId = priceStatus.house_id;
+                const auctionStatusText =
+                  note && houseId != null
+                    ? isRu
+                      ? `${note} — аукцион №${houseId}`
+                      : `${note} — auction #${houseId}`
+                    : note ||
+                      (houseId != null
+                        ? isRu
+                          ? `аукцион №${houseId}`
+                          : `auction #${houseId}`
+                        : '');
 
-                <div className="flex flex-col gap-1.5 items-start sm:items-end w-full sm:w-auto">
-                  <div className="relative w-full sm:w-auto">
-                    <select
-                      value={settings.auctionHouseId != null ? String(settings.auctionHouseId) : ''}
-                      onChange={(e) => {
-                        const val = e.target.value === '' ? null : Number(e.target.value);
-                        onSettingsChange({
-                          ...settings,
-                          auctionHouseId: val,
-                        });
-                      }}
-                      className="w-full sm:w-80 px-3 py-2 rounded-lg border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 text-xs font-mono text-zinc-950 dark:text-white outline-none focus:border-zinc-950 dark:focus:border-white cursor-pointer"
-                    >
-                      <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
-                        {isRu ? 'Авто — по персонажу в игре (рекомендуется)' : 'Auto — by in-game character (recommended)'}
-                      </option>
-                      {priceStatus.houses.map((house) => (
-                        <option key={house.id} value={house.id} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
-                          {house.name} — {getRulesetLabel(house.ruleset, isRu)} (№{house.id})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                return (
+                  <>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs sm:text-sm font-medium text-zinc-950 dark:text-white">
+                          {isRu ? 'Аукционный дом' : 'Auction House'}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          {isRu ? 'Регион: ' : 'Region: '}
+                          <strong className="text-zinc-800 dark:text-zinc-200 uppercase font-semibold">
+                            {priceStatus.region || '—'}
+                          </strong>
+                        </span>
+                      </div>
 
-                  {getHouseSourceText() && (
-                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono text-left sm:text-right max-w-sm">
-                      {getHouseSourceText()}
-                    </span>
-                  )}
-                </div>
-              </div>
+                      {isManualHouse && (
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                          {isRu ? 'выбран вручную' : 'manually selected'}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {isRu ? 'Тип сервера' : 'Server type'}
+                          </label>
+                          <select
+                            value={settings.auctionRuleset ?? ''}
+                            disabled={isManualHouse}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              onSettingsChange({
+                                ...settings,
+                                auctionRuleset: v === 'pvp' || v === 'normal' ? v : null,
+                              });
+                            }}
+                            className={`w-full px-3 py-2 rounded-lg border bg-black/5 dark:bg-white/5 text-xs font-mono outline-none transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                              !isManualHouse ? 'cursor-pointer' : ''
+                            } ${
+                              !settings.auctionRuleset
+                                ? 'text-zinc-500 dark:text-zinc-400'
+                                : 'text-zinc-950 dark:text-white'
+                            } ${
+                              !isManualHouse && !settings.auctionRuleset
+                                ? 'border-amber-500/70 focus:border-amber-400'
+                                : 'border-black/15 dark:border-white/15 focus:border-zinc-950 dark:focus:border-white'
+                            }`}
+                          >
+                            <option value="" disabled className="bg-white dark:bg-zinc-900 text-zinc-400">
+                              {isRu ? 'Выбери тип сервера' : 'Choose server type'}
+                            </option>
+                            <option value="pvp" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              PvP
+                            </option>
+                            <option value="normal" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              {isRu ? 'Обычный' : 'Normal'}
+                            </option>
+                          </select>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {isRu ? 'Фракция' : 'Faction'}
+                          </label>
+                          <select
+                            value={settings.auctionFaction ?? ''}
+                            disabled={isManualHouse}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              onSettingsChange({
+                                ...settings,
+                                auctionFaction: v === 'alliance' || v === 'horde' ? v : null,
+                              });
+                            }}
+                            className="w-full px-3 py-2 rounded-lg border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 text-xs font-mono text-zinc-950 dark:text-white outline-none focus:border-zinc-950 dark:focus:border-white cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                          >
+                            <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              {isRu ? 'Из игры (рекомендуется)' : 'From game (recommended)'}
+                            </option>
+                            <option value="alliance" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              {isRu ? 'Альянс' : 'Alliance'}
+                            </option>
+                            <option value="horde" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              {isRu ? 'Орда' : 'Horde'}
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {auctionStatusText && (
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono leading-snug">
+                          {auctionStatusText}
+                        </span>
+                      )}
+
+                      <div className="flex flex-col gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <button
+                            type="button"
+                            disabled={isManualHouse}
+                            onClick={() => {
+                              soundFx.playClick();
+                              setManualAuctionOpen((prev) => !prev);
+                            }}
+                            className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 underline decoration-zinc-500/40 underline-offset-4 transition-colors cursor-pointer disabled:no-underline disabled:hover:text-zinc-500 dark:disabled:hover:text-zinc-400 disabled:cursor-default"
+                          >
+                            {isRu ? 'Выбрать аукцион вручную' : 'Choose auction house manually'}
+                          </button>
+                          <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500">
+                            {isRu ? '(для ролевых серверов)' : '(for RP servers)'}
+                          </span>
+                        </div>
+
+                        {showManualAuction && (
+                          <select
+                            value={settings.auctionHouseId != null ? String(settings.auctionHouseId) : ''}
+                            onChange={(e) => {
+                              const val = e.target.value === '' ? null : Number(e.target.value);
+                              onSettingsChange({
+                                ...settings,
+                                auctionHouseId: val,
+                              });
+                            }}
+                            className="w-full px-3 py-2 rounded-lg border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 text-xs font-mono text-zinc-950 dark:text-white outline-none focus:border-zinc-950 dark:focus:border-white cursor-pointer"
+                          >
+                            <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">
+                              {isRu
+                                ? 'Не выбирать — по типу сервера и фракции'
+                                : 'Do not choose — by server type and faction'}
+                            </option>
+                            {priceStatus.houses.map((house) => (
+                              <option
+                                key={house.id}
+                                value={house.id}
+                                className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white"
+                              >
+                                {house.name} — {getRulesetLabel(house.ruleset, isRu)} (№{house.id})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               <div className="pt-3 border-t border-black/10 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-zinc-500 tabular-nums">
                 <div className="flex items-center gap-2">

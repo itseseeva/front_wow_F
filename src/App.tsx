@@ -494,6 +494,8 @@ export const App: React.FC = () => {
     let oreSearch = 'F10';
     let autoRouteMinutes = 30;
     let auctionHouseId: number | null = null;
+    let auctionRuleset: 'pvp' | 'normal' | null = null;
+    let auctionFaction: 'alliance' | 'horde' | null = null;
     let lootMinValue: number | null = null;
     let gatherHerbs = true;
     let gatherOre = true;
@@ -523,6 +525,12 @@ export const App: React.FC = () => {
         if (parsed.oreSearchKey !== undefined) oreSearch = parsed.oreSearchKey;
         if (parsed.autoRouteMinutes != null) autoRouteMinutes = Number(parsed.autoRouteMinutes);
         if (parsed.auctionHouseId !== undefined) auctionHouseId = parsed.auctionHouseId != null ? Number(parsed.auctionHouseId) : null;
+        if (parsed.auctionRuleset !== undefined) {
+          auctionRuleset = parsed.auctionRuleset === 'pvp' || parsed.auctionRuleset === 'normal' ? parsed.auctionRuleset : null;
+        }
+        if (parsed.auctionFaction !== undefined) {
+          auctionFaction = parsed.auctionFaction === 'alliance' || parsed.auctionFaction === 'horde' ? parsed.auctionFaction : null;
+        }
         if (parsed.lootMinValue !== undefined) lootMinValue = parsed.lootMinValue != null ? Number(parsed.lootMinValue) : null;
         if (parsed.gatherHerbs !== undefined) gatherHerbs = Boolean(parsed.gatherHerbs);
         if (parsed.gatherOre !== undefined) gatherOre = Boolean(parsed.gatherOre);
@@ -550,6 +558,8 @@ export const App: React.FC = () => {
       oreSearchKey: oreSearch,
       autoRouteMinutes,
       auctionHouseId,
+      auctionRuleset,
+      auctionFaction,
       lootMinValue,
       gatherHerbs,
       gatherOre,
@@ -751,6 +761,8 @@ export const App: React.FC = () => {
           oreSearchKey: customSettings.oreSearchKey !== undefined ? customSettings.oreSearchKey : 'F10',
           autoRouteMinutes: customSettings.autoRouteMinutes != null ? Number(customSettings.autoRouteMinutes) : 30,
           auctionHouseId: customSettings.auctionHouseId !== undefined ? (customSettings.auctionHouseId != null ? Number(customSettings.auctionHouseId) : null) : null,
+          auctionRuleset: customSettings.auctionRuleset === 'pvp' || customSettings.auctionRuleset === 'normal' ? customSettings.auctionRuleset : null,
+          auctionFaction: customSettings.auctionFaction === 'alliance' || customSettings.auctionFaction === 'horde' ? customSettings.auctionFaction : null,
           lootMinValue: customSettings.lootMinValue !== undefined ? (customSettings.lootMinValue != null ? Number(customSettings.lootMinValue) : null) : null,
           gatherHerbs: customSettings.gatherHerbs !== false,
           gatherOre: customSettings.gatherOre !== false,
@@ -967,6 +979,14 @@ export const App: React.FC = () => {
                   oreSearchKey: parsed.settings.oreSearchKey ?? prev.oreSearchKey,
                   autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 30),
                   auctionHouseId: parsed.settings.auctionHouseId !== undefined ? (parsed.settings.auctionHouseId != null ? Number(parsed.settings.auctionHouseId) : null) : (prev.auctionHouseId ?? null),
+                  auctionRuleset:
+                    parsed.settings.auctionRuleset !== undefined
+                      ? (parsed.settings.auctionRuleset === 'pvp' || parsed.settings.auctionRuleset === 'normal' ? parsed.settings.auctionRuleset : null)
+                      : (prev.auctionRuleset ?? null),
+                  auctionFaction:
+                    parsed.settings.auctionFaction !== undefined
+                      ? (parsed.settings.auctionFaction === 'alliance' || parsed.settings.auctionFaction === 'horde' ? parsed.settings.auctionFaction : null)
+                      : (prev.auctionFaction ?? null),
                   lootMinValue: parsed.settings.lootMinValue !== undefined ? (parsed.settings.lootMinValue != null ? Number(parsed.settings.lootMinValue) : null) : (prev.lootMinValue ?? null),
                   gatherHerbs: (() => {
                     const h = parsed.settings.gatherHerbs !== undefined ? Boolean(parsed.settings.gatherHerbs) : (prev.gatherHerbs ?? true);

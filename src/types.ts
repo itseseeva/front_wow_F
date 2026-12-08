@@ -31,6 +31,8 @@ export interface AppSettings {
   oreSearchKey?: string;
   autoRouteMinutes?: number;
   auctionHouseId?: number | null;
+  auctionRuleset?: 'pvp' | 'normal' | null;   // тип сервера для «Авто»; null — «из игры»
+  auctionFaction?: 'alliance' | 'horde' | null; // фракция для «Авто»; null — «из игры»
   lootMinValue?: number | null;
   gatherHerbs?: boolean;
   gatherOre?: boolean;
