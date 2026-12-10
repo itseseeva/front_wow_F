@@ -1037,6 +1037,101 @@ input[type="number"] {
   border-color: var(--default-hover-border, rgba(255, 255, 255, 0.08));
 }
 
+/* Thin bottom hairline for ghost containers */
+.container-line,
+.card-specular.schedule-container-line {
+  position: relative;
+}
+
+.container-line::after,
+.card-specular.schedule-container-line::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  z-index: 15;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.28) 6%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0.28) 94%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.container-line-sm::after,
+.card-specular.schedule-container-line-sm::after {
+  left: 10px;
+  right: 10px;
+}
+
+.container-line:hover::after,
+.card-specular.schedule-container-line:hover::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0.5) 6%,
+    rgba(255, 255, 255, 0.62) 50%,
+    rgba(255, 255, 255, 0.5) 94%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+}
+
+.container-line-active::after,
+.card-specular.schedule-container-line-active::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.25) 0%,
+    rgba(255, 255, 255, 0.92) 8%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0.92) 92%,
+    rgba(255, 255, 255, 0.25) 100%
+  );
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+}
+
+html.light .container-line::after,
+.light .container-line::after {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.04) 0%,
+    rgba(0, 0, 0, 0.2) 6%,
+    rgba(0, 0, 0, 0.26) 50%,
+    rgba(0, 0, 0, 0.2) 94%,
+    rgba(0, 0, 0, 0.04) 100%
+  );
+}
+
+html.light .container-line:hover::after,
+.light .container-line:hover::after {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.42) 6%,
+    rgba(0, 0, 0, 0.52) 50%,
+    rgba(0, 0, 0, 0.42) 94%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+}
+
+html.light .container-line-active::after,
+.light .container-line-active::after {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.2) 0%,
+    rgba(0, 0, 0, 0.85) 8%,
+    rgba(0, 0, 0, 0.95) 50%,
+    rgba(0, 0, 0, 0.85) 92%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.25);
+}
+
 .btn-specular {
   background-color: transparent;
   border: 1px solid transparent;

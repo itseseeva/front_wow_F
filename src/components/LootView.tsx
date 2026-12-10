@@ -313,7 +313,7 @@ export const LootView: React.FC<LootViewProps> = ({
       {/* =========================================================================
           0. ФИЛЬТР СБОРА РЕСУРСОВ (Трава / Руда)
           ========================================================================= */}
-      <div data-tour="loot-gather-filter" className="flex flex-col gap-3 bg-transparent">
+      <div data-tour="loot-gather-filter" className="container-line p-4 sm:p-5 rounded-2xl flex flex-col gap-3 bg-transparent">
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-black/10 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-zinc-500 dark:text-zinc-400" strokeWidth={1.5} />
@@ -343,8 +343,8 @@ export const LootView: React.FC<LootViewProps> = ({
             role="switch"
             aria-checked={gatherHerbs}
             onClick={() => handleToggleGatherResource('herbs')}
-            className={`py-2 px-2.5 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
-              gatherHerbs ? 'opacity-100' : 'opacity-55 hover:opacity-85'
+            className={`container-line container-line-sm py-2.5 px-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+              gatherHerbs ? 'container-line-active opacity-100' : 'opacity-55 hover:opacity-85'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -385,8 +385,8 @@ export const LootView: React.FC<LootViewProps> = ({
             role="switch"
             aria-checked={gatherOre}
             onClick={() => handleToggleGatherResource('ore')}
-            className={`py-2 px-2.5 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
-              gatherOre ? 'opacity-100' : 'opacity-55 hover:opacity-85'
+            className={`container-line container-line-sm py-2.5 px-3 rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+              gatherOre ? 'container-line-active opacity-100' : 'opacity-55 hover:opacity-85'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -426,7 +426,7 @@ export const LootView: React.FC<LootViewProps> = ({
       {/* =========================================================================
           1. ФИЛЬТР ДОБЫЧИ С МОБОВ (Переключатель «Авто» + Золото/Серебро)
           ========================================================================= */}
-      <div data-tour="loot-card" className="flex flex-col gap-3 pt-4 border-t border-black/10 dark:border-white/[0.08] bg-transparent">
+      <div data-tour="loot-card" className="container-line p-4 sm:p-5 rounded-2xl flex flex-col gap-3 bg-transparent">
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-black/10 dark:border-white/[0.08]">
           <div className="flex items-center gap-2">
             <Coins className="w-4 h-4 text-zinc-500 dark:text-zinc-400" strokeWidth={1.5} />
@@ -546,7 +546,7 @@ export const LootView: React.FC<LootViewProps> = ({
       {/* =========================================================================
           2. БЛОК «СЕЙЧАС»
           ========================================================================= */}
-      <div data-tour="loot-now" className="flex flex-col gap-2 pt-4 border-t border-black/10 dark:border-white/[0.08]">
+      <div data-tour="loot-now" className="container-line p-4 sm:p-5 rounded-2xl flex flex-col gap-2 bg-transparent">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -594,7 +594,7 @@ export const LootView: React.FC<LootViewProps> = ({
       {/* =========================================================================
           3. БЛОК «ПАМЯТЬ ДРОПА»
           ========================================================================= */}
-      <div data-tour="loot-memory" className="flex flex-col gap-3 pt-4 border-t border-black/10 dark:border-white/[0.08]">
+      <div data-tour="loot-memory" className="container-line p-4 sm:p-5 rounded-2xl flex flex-col gap-3 bg-transparent">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
             <h2 className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

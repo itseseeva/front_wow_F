@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Language, Theme } from '../utils/i18n';
 import { soundFx } from '../utils/audio';
+import { SpecularCard } from './ui/Specular';
 
 interface Props {
   chains: ComboChain[];
@@ -1028,9 +1029,11 @@ export const ComboSequence: React.FC<Props> = ({
     setCapturingTarget(isSame ? null : target);
   };
 
-  // Stealth ghost containers: invisible at rest, subtle border visible only on hover (matching ScheduleView)
+  // Stealth ghost SpecularCard containers with thin white bottom hairline (matching ScheduleView & SettingsView)
   const ghostSectionClass =
-    'group/section w-full rounded-xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent p-3 flex flex-col gap-2.5 transition-all duration-200';
+    'container-line group/section w-full rounded-2xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent p-3.5 sm:p-4 transition-all duration-200';
+
+  const sectionContentClass = 'flex flex-col gap-2.5';
 
   const headerDividerClass =
     'flex items-start sm:items-center justify-between gap-2 pb-1.5 border-b border-transparent group-hover/section:border-black/[0.07] dark:group-hover/section:border-white/[0.07] transition-colors duration-200';
@@ -1115,11 +1118,11 @@ export const ComboSequence: React.FC<Props> = ({
   );
 
   return (
-    <div className="flex flex-col gap-2.5 w-full select-none text-zinc-900 dark:text-zinc-100 font-sans">
+    <div className="flex flex-col gap-3.5 w-full select-none text-zinc-900 dark:text-zinc-100 font-sans">
       {/* =====================================================================
           1. БОЙ / COMBAT
           ===================================================================== */}
-      <section data-tour="rotation-combat" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-combat" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex items-center gap-2 min-w-0">
             <Sword
@@ -1369,12 +1372,12 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('combat', handleAddCombatStep, 'Добавить умение', 'Add combat skill')}
         </div>
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           2. ХИЛ / HEALS
           ===================================================================== */}
-      <section data-tour="rotation-heals" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-heals" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <Heart
@@ -1596,12 +1599,12 @@ export const ComboSequence: React.FC<Props> = ({
             </button>
           </div>
         )}
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           3. МАНА / MANA
           ===================================================================== */}
-      <section data-tour="rotation-mana" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-mana" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <Droplet
@@ -1801,12 +1804,12 @@ export const ComboSequence: React.FC<Props> = ({
             </button>
           </div>
         )}
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           4. ФЛАСКИ / FLASKS
           ===================================================================== */}
-      <section data-tour="rotation-flasks" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-flasks" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex items-center gap-2 min-w-0">
             <FlaskRound
@@ -1907,12 +1910,12 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('flasks', handleAddFlask, 'Добавить фласку', 'Add flask')}
         </div>
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           5. БАФЫ НА СЕБЯ / SELF BUFFS
           ===================================================================== */}
-      <section data-tour="rotation-buffs" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-buffs" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex items-center gap-2 min-w-0">
             <Shield
@@ -2013,12 +2016,12 @@ export const ComboSequence: React.FC<Props> = ({
 
           {renderAddButton('buffs', handleAddBuff, 'Добавить баф', 'Add self buff')}
         </div>
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           6. ДЕБАФЫ / DEBUFFS
           ===================================================================== */}
-      <section data-tour="rotation-debuffs" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-debuffs" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <Skull
@@ -2200,12 +2203,12 @@ export const ComboSequence: React.FC<Props> = ({
             </button>
           </div>
         )}
-      </section>
+      </SpecularCard>
 
       {/* =====================================================================
           7. ПОХОДНАЯ / БОЕВАЯ ФОРМА / TRAVEL & COMBAT FORM
           ===================================================================== */}
-      <section data-tour="rotation-travel-form" className={ghostSectionClass}>
+      <SpecularCard data-tour="rotation-travel-form" className={ghostSectionClass} contentClassName={sectionContentClass}>
         <div className={headerDividerClass}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <PawPrint
@@ -2405,7 +2408,7 @@ export const ComboSequence: React.FC<Props> = ({
             </button>
           </div>
         )}
-      </section>
+      </SpecularCard>
     </div>
   );
 };

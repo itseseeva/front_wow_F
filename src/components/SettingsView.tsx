@@ -567,6 +567,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
+      {/* Low-Spec PC Mode Toggle */}
+      <SpecularCard className="container-line p-3.5 sm:p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
+        <div className="flex items-center justify-between gap-4 w-full">
+          <div className="min-w-0">
+            <span className="text-xs sm:text-sm font-mono font-medium text-zinc-950 dark:text-white tracking-wide">
+              {isRu ? 'Режим слабого ПК' : 'Low-Spec PC Mode'}
+            </span>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5 leading-relaxed">
+              {isRu
+                ? 'Отключает поиск полосок врагов и снимки экрана, а статистику, добычу и лог показывает только после нажатия «Стоп», чтобы не нагружать компьютер во время фарма'
+                : 'Disables enemy nameplate detection and screenshots, and shows stats, loot, and logs only after pressing Stop to reduce PC load while farming'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.lowSpecMode)}
+            aria-label={isRu ? 'Режим слабого ПК' : 'Low-Spec PC Mode'}
+            onClick={() => {
+              soundFx.playClick();
+              onSettingsChange({
+                ...settings,
+                lowSpecMode: !settings.lowSpecMode,
+              });
+            }}
+            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${
+              settings.lowSpecMode ? 'bg-zinc-950 dark:bg-white' : 'bg-black/15 dark:bg-white/15'
+            }`}
+          >
+            <div
+              className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
+                settings.lowSpecMode ? 'translate-x-6' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+      </SpecularCard>
+
       {/* =========================================================================
           GAME-STYLE TOP CATEGORY BAR (Strict underline + icons)
           ========================================================================= */}
@@ -672,9 +711,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <SpecularCard
                         key={item.id}
                         data-tour={itemTourAttr}
-                        className={`p-3 sm:p-3.5 rounded-xl border transition-colors duration-150 ${
+                        className={`container-line container-line-sm p-3 sm:p-3.5 rounded-xl border transition-colors duration-150 ${
                           isCapturing
-                            ? 'border-zinc-950 dark:border-white bg-black/[0.03] dark:bg-white/[0.05]'
+                            ? 'container-line-active border-zinc-950 dark:border-white bg-black/[0.03] dark:bg-white/[0.05]'
                             : 'border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent'
                         }`}
                       >
@@ -822,7 +861,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           )}
 
           {/* Enable Toggle */}
-          <SpecularCard className="p-3.5 sm:p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
+          <SpecularCard className="container-line p-3.5 sm:p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
             <div className="flex items-center justify-between gap-4 w-full">
               <div>
                 <span className="text-xs sm:text-sm font-mono font-medium text-zinc-950 dark:text-white tracking-wide">
@@ -861,7 +900,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Off Day Chance (offDayPercent: 0..50) */}
           {scheduleSettings.enabled && (
-            <SpecularCard className="p-3.5 sm:p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
+            <SpecularCard className="container-line p-3.5 sm:p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                 <div>
                   <span className="text-xs sm:text-sm font-mono font-medium text-zinc-950 dark:text-white">
@@ -927,7 +966,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </SpecularButton>
           </div>
 
-          <SpecularCard className="p-4 sm:p-5 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
+          <SpecularCard className="container-line p-4 sm:p-5 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
             <div className="flex flex-col gap-3.5 w-full">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-xs sm:text-sm font-mono font-medium text-zinc-950 dark:text-white">
@@ -1009,14 +1048,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {!priceStatus ? (
-            <SpecularCard className="p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
+            <SpecularCard className="container-line p-4 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent">
               <div className="flex items-center gap-2 text-xs font-mono text-zinc-500">
                 <Loader2 className="w-4 h-4 animate-spin text-zinc-400" />
                 <span>{isRu ? 'Загрузка статуса аукциона…' : 'Loading auction status…'}</span>
               </div>
             </SpecularCard>
           ) : !priceStatus.configured ? (
-            <SpecularCard className="p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 flex flex-col gap-2 font-mono">
+            <SpecularCard className="container-line p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 flex flex-col gap-2 font-mono">
               <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>{priceStatus.keys_error || (isRu ? 'Ключи Blizzard API не настроены' : 'Blizzard API keys not configured')}</span>
@@ -1028,7 +1067,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </p>
             </SpecularCard>
           ) : (
-            <SpecularCard className="p-4 sm:p-5 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent flex flex-col gap-4 font-mono">
+            <SpecularCard className="container-line p-4 sm:p-5 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent flex flex-col gap-4 font-mono">
               {(() => {
                 const isManualHouse = settings.auctionHouseId != null;
                 const showManualAuction = isManualHouse || manualAuctionOpen;

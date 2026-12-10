@@ -47,6 +47,7 @@ interface DaySummaryViewProps {
   scheduleSettings?: ScheduleSettings | null;
   initialAutoRouteStatus?: AutoRouteStatus | null;
   initialTerrainStatus?: TerrainStatus | null;
+  lowSpecMode?: boolean;
   onStopBot?: () => void;
 }
 
@@ -140,6 +141,7 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
   scheduleSettings = null,
   initialAutoRouteStatus = null,
   initialTerrainStatus = null,
+  lowSpecMode = false,
   onStopBot,
 }) => {
   const isRu = language === 'ru';
@@ -841,8 +843,8 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                     </span>
                   </div>
                 )}
-                {/* Live 3 Metric Cards (only when bot is running) */}
-                {isBotRunning && (
+                {/* Live 3 Metric Cards (only when bot is running and not in low-spec mode) */}
+                {isBotRunning && !lowSpecMode && (
                   <div data-tour="summary-live-cards" className="flex flex-wrap items-start gap-x-8 sm:gap-x-10 gap-y-3 py-0.5 font-mono">
                     {/* 1. Duration */}
                     <div className="min-w-0 bg-transparent flex flex-col gap-0.5">
@@ -1022,8 +1024,22 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                   );
                 })()}
 
-                {/* Live Gathering Loot Tables (only when bot is running) */}
-                {isBotRunning && (hasItems ? (
+                {/* Low-Spec PC Mode Placeholder (while bot is running) */}
+                {isBotRunning && lowSpecMode && (
+                  <SpecularCard className="container-line py-10 px-6 rounded-xl border border-black/10 dark:border-white/[0.08] bg-transparent flex flex-col items-center justify-center text-center font-mono select-none">
+                    <div className="flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-500 dark:bg-zinc-400" />
+                      <span>
+                        {isRu
+                          ? 'Режим слабого ПК: данные появятся после остановки'
+                          : 'Low-Spec PC mode: data will appear after stopping'}
+                      </span>
+                    </div>
+                  </SpecularCard>
+                )}
+
+                {/* Live Gathering Loot Tables (only when bot is running and not in low-spec mode) */}
+                {isBotRunning && !lowSpecMode && (hasItems ? (
                   <div className="flex flex-col gap-3 font-mono pt-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 uppercase tracking-wide">
@@ -1067,8 +1083,8 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
                   )
                 ) : null)}
 
-                {/* Frameless Live Terminal Log Stream (below loot tables while bot is running) */}
-                {isBotRunning && (
+                {/* Frameless Live Terminal Log Stream (below loot tables while bot is running and not in low-spec mode) */}
+                {isBotRunning && !lowSpecMode && (
                   <BotTerminalLog
                     logs={botLogs}
                     isBotRunning={isBotRunning}

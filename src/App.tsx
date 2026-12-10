@@ -35,7 +35,6 @@ import {
   LicenseInfo,
 } from './types';
 import { soundFx } from './utils/audio';
-import { SpecularCard } from './components/ui/Specular';
 import { Crosshair, AlertTriangle, X, BarChart3, Clock } from 'lucide-react';
 import { getPywebviewApi, isBridgeReady } from './utils/pywebviewBridge';
 import { DaySummaryView } from './components/DaySummaryView';
@@ -501,6 +500,7 @@ export const App: React.FC = () => {
     let gatherOre = true;
     let gcdSeconds = 1.5;
     let formBinds: Array<{ key: string; kind: 'travel' | 'combat' }> = [];
+    let lowSpecMode = false;
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -542,6 +542,7 @@ export const App: React.FC = () => {
           gcdSeconds = normalizeGcdSeconds(parsed.gcdSeconds);
         }
         formBinds = normalizeFormBinds(parsed.formBinds, parsed.travelFormKey);
+        if (parsed.lowSpecMode !== undefined) lowSpecMode = Boolean(parsed.lowSpecMode);
       } catch (e) {}
     }
     return {
@@ -565,6 +566,7 @@ export const App: React.FC = () => {
       gatherOre,
       gcdSeconds,
       formBinds,
+      lowSpecMode,
     };
   });
 
@@ -589,6 +591,7 @@ export const App: React.FC = () => {
   const isMountedRef = useRef<boolean>(true);
   const isBotRunningRef = useRef<boolean>(isBotRunning);
   const isBotStoppingRef = useRef<boolean>(false);
+  const lowSpecModeRef = useRef<boolean>(Boolean(settings.lowSpecMode));
   const stopGuardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusEpochRef = useRef<number>(0);
   const stopCooldownUntilRef = useRef<number>(0);
@@ -621,6 +624,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     isBotRunningRef.current = isBotRunning;
   }, [isBotRunning]);
+
+  useEffect(() => {
+    lowSpecModeRef.current = Boolean(settings.lowSpecMode);
+  }, [settings.lowSpecMode]);
 
   useEffect(() => {
     sessionSecondsRef.current = sessionSeconds;
@@ -768,6 +775,7 @@ export const App: React.FC = () => {
           gatherOre: customSettings.gatherOre !== false,
           gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
           formBinds: normalizeFormBinds(customSettings.formBinds),
+          lowSpecMode: Boolean(customSettings.lowSpecMode),
         },
         chains: [
           {
@@ -1006,6 +1014,10 @@ export const App: React.FC = () => {
                     parsed.settings.formBinds !== undefined || parsed.settings.travelFormKey !== undefined
                       ? normalizeFormBinds(parsed.settings.formBinds, parsed.settings.travelFormKey)
                       : prev.formBinds ?? [],
+                  lowSpecMode:
+                    parsed.settings.lowSpecMode !== undefined
+                      ? Boolean(parsed.settings.lowSpecMode)
+                      : Boolean(prev.lowSpecMode),
                 };
               });
             }
@@ -1160,26 +1172,31 @@ export const App: React.FC = () => {
       setBotLogs([]);
       setIsBotRunning(true);
       setIsBotPaused(paused);
-      getPywebviewApi()
-        .then((api) => {
-          if (api?.get_logs) {
-            api
-              .get_logs()
-              .then((res) => {
-                if (res && res.ok && Array.isArray(res.logs) && res.logs.length > 0) {
-                  const normalized = res.logs
-                    .map((item) => normalizeBotLogEntry(item, ++botLogSeqRef.current))
-                    .filter((item): item is BotLogEntry => item !== null)
-                    .slice(-500);
-                  if (normalized.length > 0) {
-                    setBotLogs(normalized);
+      if (!lowSpecModeRef.current) {
+        getPywebviewApi()
+          .then((api) => {
+            if (api?.get_logs) {
+              api
+                .get_logs()
+                .then((res) => {
+                  if (lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current) {
+                    return;
                   }
-                }
-              })
-              .catch(() => {});
-          }
-        })
-        .catch(() => {});
+                  if (res && res.ok && Array.isArray(res.logs) && res.logs.length > 0) {
+                    const normalized = res.logs
+                      .map((item) => normalizeBotLogEntry(item, ++botLogSeqRef.current))
+                      .filter((item): item is BotLogEntry => item !== null)
+                      .slice(-500);
+                    if (normalized.length > 0) {
+                      setBotLogs(normalized);
+                    }
+                  }
+                })
+                .catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
       fetchScheduleStatus();
       if (todayDateStr) {
         setSelectedDate(todayDateStr);
@@ -1734,6 +1751,9 @@ export const App: React.FC = () => {
   // Listen for live gathering loot status: 'wowbot:loot'
   useEffect(() => {
     const handleLootEvent = (e: any) => {
+      if (lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current) {
+        return;
+      }
       const detail: LootStatus | undefined = e?.detail;
       if (detail && Array.isArray(detail.items)) {
         setLootStatus(detail);
@@ -1760,6 +1780,9 @@ export const App: React.FC = () => {
   // Listen for live bot terminal logs: 'wowbot:log'
   useEffect(() => {
     const handleLogEvent = (e: Event) => {
+      if (lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current) {
+        return;
+      }
       let detail: unknown = (e as CustomEvent).detail;
       if (typeof detail === 'string') {
         const trimmed = detail.trim();
@@ -1804,7 +1827,7 @@ export const App: React.FC = () => {
 
   // Browser preview only: stream sample wowbot:log events while mock bot runs
   useEffect(() => {
-    if (!isBotRunning || isBotPaused) return;
+    if (!isBotRunning || isBotPaused || settings.lowSpecMode) return;
     if (typeof window === 'undefined' || window.pywebview) return;
 
     const isRuLocal = language === 'ru';
@@ -1847,7 +1870,7 @@ export const App: React.FC = () => {
       clearTimeout(initialTimer);
       clearInterval(streamInterval);
     };
-  }, [isBotRunning, isBotPaused, language]);
+  }, [isBotRunning, isBotPaused, settings.lowSpecMode, language]);
 
   // Calendar Data Fetching & Month Navigation
   const fetchCalendarMonth = useCallback(async (year: number, month: number) => {
@@ -2204,7 +2227,7 @@ export const App: React.FC = () => {
       if (!api?.start_bot && typeof window !== 'undefined') {
         if (activeRoute) {
           setTimeout(() => {
-            if (!isBotRunningRef.current) return;
+            if (!isBotRunningRef.current || lowSpecModeRef.current) return;
             window.dispatchEvent(
               new CustomEvent('wowbot:loot', {
                 detail: {
@@ -2231,7 +2254,7 @@ export const App: React.FC = () => {
         } else {
           // Without active route: terrain & dynamic route build (~40s) before loot begins
           setTimeout(() => {
-            if (!isBotRunningRef.current) return;
+            if (!isBotRunningRef.current || lowSpecModeRef.current) return;
             window.dispatchEvent(
               new CustomEvent('wowbot:loot', {
                 detail: {
@@ -2514,11 +2537,9 @@ export const App: React.FC = () => {
 
           {/* 2. ROTATION VIEW: Full Interactive ComboSequence & Keybind Editor */}
           {activeTab === 'rotation' && (
-            <div className="w-full p-4 sm:p-6 2xl:p-10 pt-2 sm:pt-4 pb-8 flex flex-col justify-start animate-assemble">
-              <SpecularCard
-                className="w-full max-w-5xl 2xl:max-w-7xl mx-auto rounded-2xl p-4 sm:p-6 2xl:p-8 border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent shadow-none transition-all duration-200"
-              >
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-transparent">
+            <div className="w-full p-4 sm:p-6 2xl:p-10 pt-2 sm:pt-4 pb-12 flex flex-col justify-start animate-assemble">
+              <div className="w-full max-w-5xl 2xl:max-w-7xl mx-auto flex flex-col gap-4">
+                <div className="flex items-center justify-between pb-3 border-b border-black/10 dark:border-white/10">
                   <div>
                     <h1 className="text-sm 2xl:text-base font-semibold tracking-wide text-zinc-950 dark:text-white font-mono flex items-center gap-2">
                       <Crosshair className="w-4 h-4 text-zinc-700 dark:text-zinc-300" strokeWidth={1.5} />
@@ -2582,7 +2603,7 @@ export const App: React.FC = () => {
                   language={language}
                   theme={theme}
                 />
-              </SpecularCard>
+              </div>
             </div>
           )}
 
@@ -2677,6 +2698,7 @@ export const App: React.FC = () => {
                 scheduleSettings={scheduleSettings}
                 initialAutoRouteStatus={liveAutoRouteStatus}
                 initialTerrainStatus={liveTerrainStatus}
+                lowSpecMode={Boolean(settings.lowSpecMode)}
                 onStopBot={handleToggleBot}
               />
             </div>

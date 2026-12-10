@@ -337,7 +337,7 @@ export const LineSidebarRouteList: React.FC<LineSidebarRouteListProps> = ({
         }
       `}</style>
 
-      <SpecularCard className="w-full rounded-2xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent shadow-none p-4 sm:p-5 2xl:p-7 select-none transition-all duration-200">
+      <SpecularCard className="container-line w-full rounded-2xl border border-transparent hover:border-black/10 dark:hover:border-white/[0.08] bg-transparent shadow-none p-4 sm:p-5 2xl:p-7 select-none transition-all duration-200">
         {/* Title / Section Header */}
         <div className="flex flex-col gap-1.5 pb-3.5 mb-4 border-b border-transparent">
           <div className="flex items-center justify-between">

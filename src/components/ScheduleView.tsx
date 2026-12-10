@@ -513,9 +513,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     soundFx.playClick();
                     setSelectedDayKey(dayKey);
                   }}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                  className={`schedule-container-line schedule-container-line-sm p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
                     isSelected
-                      ? 'border-white bg-white/5 ring-1 ring-white/40 text-white shadow-[0_0_12px_rgba(255,255,255,0.12)]'
+                      ? 'schedule-container-line-active border-white bg-white/5 ring-1 ring-white/40 text-white shadow-[0_0_12px_rgba(255,255,255,0.12)]'
                       : 'border-white/15 hover:border-white/30 bg-zinc-950/60 text-zinc-400 hover:text-white'
                   }`}
                 >
@@ -679,7 +679,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
         )}
 
         {/* PLAY STYLE PRESETS (Стиль поведения) - прямо под днями недели */}
-        <SpecularCard data-tour="schedule-styles" className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-3">
+        <SpecularCard data-tour="schedule-styles" className="schedule-container-line p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-mono font-semibold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-white" />
@@ -699,9 +699,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 <SpecularCard
                   key={s.id}
                   onClick={() => handleSelectStyle(s.id)}
-                  className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                  className={`schedule-container-line schedule-container-line-sm p-3 rounded-xl border cursor-pointer transition-all ${
                     isSelected
-                      ? 'border-white bg-black ring-1 ring-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.08)]'
+                      ? 'schedule-container-line-active border-white bg-black ring-1 ring-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.08)]'
                       : 'border-white/10 hover:border-white/25 bg-black text-zinc-400 hover:text-white'
                   }`}
                 >
@@ -724,9 +724,9 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
             <SpecularCard
               onClick={() => handleSelectStyle('custom')}
-              className={`p-3 rounded-xl border cursor-pointer transition-all ${
+              className={`schedule-container-line schedule-container-line-sm p-3 rounded-xl border cursor-pointer transition-all ${
                 currentDay.style === 'custom'
-                  ? 'border-white bg-black ring-1 ring-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.08)]'
+                  ? 'schedule-container-line-active border-white bg-black ring-1 ring-white/30 text-white shadow-[0_0_12px_rgba(255,255,255,0.08)]'
                   : 'border-white/10 hover:border-white/25 bg-black text-zinc-400 hover:text-white'
               }`}
             >
@@ -805,7 +805,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           </div>
 
           {!currentDay.enabled ? (
-            <SpecularCard className="p-8 rounded-2xl border border-white/10 bg-black text-center flex flex-col items-center justify-center gap-3">
+            <SpecularCard className="schedule-container-line p-8 rounded-2xl border border-white/10 bg-black text-center flex flex-col items-center justify-center gap-3">
               <Moon className="w-8 h-8 text-zinc-500" strokeWidth={1.5} />
               <div className="flex flex-col gap-1">
                 <span className="font-mono text-sm font-semibold text-white">
@@ -827,7 +827,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
           ) : (
             <>
               {/* UNIFIED CARD: «Когда и сколько играть» */}
-              <SpecularCard data-tour="schedule-windows" className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-5">
+              <SpecularCard data-tour="schedule-windows" className="schedule-container-line p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-5">
                 {/* 1. Окна часов */}
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
@@ -1072,7 +1072,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               </SpecularCard>
 
               {/* CARD: «Перерывы и выходные» (Блок из 3 галочек) */}
-              <SpecularCard data-tour="schedule-breaks" className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-3 font-mono text-xs">
+              <SpecularCard data-tour="schedule-breaks" className="schedule-container-line p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-3 font-mono text-xs">
                 <div className="flex items-center gap-2">
                   <Shield className="w-4 h-4 text-white" />
                   <span className="font-semibold text-xs sm:text-sm text-white">
@@ -1157,7 +1157,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
               </SpecularCard>
 
               {/* CARD: «Тонкая настройка сессий и перерывов» */}
-              <SpecularCard data-tour="schedule-finetune" className="p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-4">
+              <SpecularCard data-tour="schedule-finetune" className="schedule-container-line p-4 sm:p-5 rounded-2xl border border-white/10 bg-black flex flex-col gap-4">
                 <button
                   type="button"
                   onClick={() => setIsFineTuneOpen(!isFineTuneOpen)}
