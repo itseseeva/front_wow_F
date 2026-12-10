@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Coins, RefreshCw, ChevronDown, ChevronRight, Check, Filter, Leaf, Pickaxe } from 'lucide-react';
+import { Coins, RefreshCw, ChevronDown, ChevronRight, Check, Filter, Leaf, Pickaxe, ShieldOff } from 'lucide-react';
 import { AppSettings, LootFilterSource, LootFilterStatus, LootMemory } from '../types';
 import { soundFx } from '../utils/audio';
 import { getPywebviewApi } from '../utils/pywebviewBridge';
@@ -11,6 +11,8 @@ interface LootViewProps {
   settings: AppSettings;
   onSettingsChange: (settings: AppSettings) => void;
   language?: 'ru' | 'en';
+  isBotRunning?: boolean;
+  isBotStopping?: boolean;
   onToast?: (msg: string) => void;
 }
 
@@ -52,6 +54,8 @@ export const LootView: React.FC<LootViewProps> = ({
   settings,
   onSettingsChange,
   language = 'ru',
+  isBotRunning = false,
+  isBotStopping = false,
   onToast,
 }) => {
   const isRu = language === 'ru';
@@ -149,6 +153,20 @@ export const LootView: React.FC<LootViewProps> = ({
     fetchLootMemory();
   }, [fetchLootStatus, fetchLootMemory]);
 
+  const pendingLootFilterRef = useRef<LootFilterStatus | null>(null);
+  const suppressLiveLootFilterRef = useRef<boolean>(
+    Boolean(settings.lowSpecMode) && isBotRunning && !isBotStopping
+  );
+
+  useEffect(() => {
+    const suppress = Boolean(settings.lowSpecMode) && isBotRunning && !isBotStopping;
+    suppressLiveLootFilterRef.current = suppress;
+    if (!suppress && pendingLootFilterRef.current) {
+      setLootFilterStatus(pendingLootFilterRef.current);
+      pendingLootFilterRef.current = null;
+    }
+  }, [settings.lowSpecMode, isBotRunning, isBotStopping]);
+
   useEffect(() => {
     const handleLootFilter = (e: Event) => {
       let detail = (e as CustomEvent).detail;
@@ -160,12 +178,28 @@ export const LootView: React.FC<LootViewProps> = ({
         }
       }
       if (detail && typeof detail === 'object') {
+        if (suppressLiveLootFilterRef.current) {
+          pendingLootFilterRef.current = detail as LootFilterStatus;
+          return;
+        }
+        pendingLootFilterRef.current = null;
         setLootFilterStatus(detail as LootFilterStatus);
       }
     };
 
+    const handleSessionSummary = () => {
+      if (pendingLootFilterRef.current) {
+        setLootFilterStatus(pendingLootFilterRef.current);
+        pendingLootFilterRef.current = null;
+      }
+    };
+
     window.addEventListener('wowbot:loot-filter', handleLootFilter);
-    return () => window.removeEventListener('wowbot:loot-filter', handleLootFilter);
+    window.addEventListener('wowbot:session-summary', handleSessionSummary);
+    return () => {
+      window.removeEventListener('wowbot:loot-filter', handleLootFilter);
+      window.removeEventListener('wowbot:session-summary', handleSessionSummary);
+    };
   }, []);
 
   const handleToggleGatherResource = (resource: 'herbs' | 'ore') => {
@@ -419,6 +453,57 @@ export const LootView: React.FC<LootViewProps> = ({
                 }`}
               />
             </div>
+          </button>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          0.5. ОБХОД МОБОВ (avoidAllMobs)
+          ========================================================================= */}
+      <div className="container-line p-4 sm:p-5 rounded-2xl bg-transparent">
+        <div className="flex items-center justify-between gap-4 w-full">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShieldOff
+              className={`w-4 h-4 mt-0.5 shrink-0 transition-colors ${
+                settings.avoidAllMobs
+                  ? 'text-zinc-900 dark:text-white'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+              strokeWidth={1.5}
+            />
+            <div className="min-w-0">
+              <span className="text-sm sm:text-base font-semibold font-mono tracking-wide text-zinc-800 dark:text-zinc-100">
+                {isRu ? 'Обход мобов' : 'Avoid Mobs'}
+              </span>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5 leading-snug">
+                {isRu
+                  ? 'Бот не нападает первым и пытается обойти даже одиночного моба на пути'
+                  : 'The bot will not attack first and tries to walk around even a single mob in its path'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.avoidAllMobs)}
+            aria-label={isRu ? 'Обход мобов' : 'Avoid Mobs'}
+            onClick={() => {
+              soundFx.playClick();
+              onSettingsChange({
+                ...settings,
+                avoidAllMobs: !settings.avoidAllMobs,
+              });
+            }}
+            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${
+              settings.avoidAllMobs ? 'bg-zinc-950 dark:bg-white' : 'bg-black/15 dark:bg-white/15'
+            }`}
+          >
+            <div
+              className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
+                settings.avoidAllMobs ? 'translate-x-6' : 'translate-x-0'
+              }`}
+            />
           </button>
         </div>
       </div>

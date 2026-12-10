@@ -500,6 +500,7 @@ export const App: React.FC = () => {
     let gatherOre = true;
     let gcdSeconds = 1.5;
     let formBinds: Array<{ key: string; kind: 'travel' | 'combat' }> = [];
+    let avoidAllMobs = false;
     let lowSpecMode = false;
     if (saved) {
       try {
@@ -542,6 +543,7 @@ export const App: React.FC = () => {
           gcdSeconds = normalizeGcdSeconds(parsed.gcdSeconds);
         }
         formBinds = normalizeFormBinds(parsed.formBinds, parsed.travelFormKey);
+        if (parsed.avoidAllMobs !== undefined) avoidAllMobs = Boolean(parsed.avoidAllMobs);
         if (parsed.lowSpecMode !== undefined) lowSpecMode = Boolean(parsed.lowSpecMode);
       } catch (e) {}
     }
@@ -566,6 +568,7 @@ export const App: React.FC = () => {
       gatherOre,
       gcdSeconds,
       formBinds,
+      avoidAllMobs,
       lowSpecMode,
     };
   });
@@ -592,6 +595,9 @@ export const App: React.FC = () => {
   const isBotRunningRef = useRef<boolean>(isBotRunning);
   const isBotStoppingRef = useRef<boolean>(false);
   const lowSpecModeRef = useRef<boolean>(Boolean(settings.lowSpecMode));
+  const pendingLootStatusRef = useRef<LootStatus | null>(null);
+  const pendingBotLogsRef = useRef<BotLogEntry[]>([]);
+  const sessionStartedAtRef = useRef<number | null>(null);
   const stopGuardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusEpochRef = useRef<number>(0);
   const stopCooldownUntilRef = useRef<number>(0);
@@ -628,6 +634,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     lowSpecModeRef.current = Boolean(settings.lowSpecMode);
   }, [settings.lowSpecMode]);
+
+  const isLowSpecActive = isBotRunning && Boolean(settings.lowSpecMode);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('low-spec-active', isLowSpecActive);
+    return () => {
+      document.documentElement.classList.remove('low-spec-active');
+    };
+  }, [isLowSpecActive]);
 
   useEffect(() => {
     sessionSecondsRef.current = sessionSeconds;
@@ -775,6 +791,7 @@ export const App: React.FC = () => {
           gatherOre: customSettings.gatherOre !== false,
           gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
           formBinds: normalizeFormBinds(customSettings.formBinds),
+          avoidAllMobs: Boolean(customSettings.avoidAllMobs),
           lowSpecMode: Boolean(customSettings.lowSpecMode),
         },
         chains: [
@@ -1014,6 +1031,10 @@ export const App: React.FC = () => {
                     parsed.settings.formBinds !== undefined || parsed.settings.travelFormKey !== undefined
                       ? normalizeFormBinds(parsed.settings.formBinds, parsed.settings.travelFormKey)
                       : prev.formBinds ?? [],
+                  avoidAllMobs:
+                    parsed.settings.avoidAllMobs !== undefined
+                      ? Boolean(parsed.settings.avoidAllMobs)
+                      : Boolean(prev.avoidAllMobs),
                   lowSpecMode:
                     parsed.settings.lowSpecMode !== undefined
                       ? Boolean(parsed.settings.lowSpecMode)
@@ -1167,6 +1188,9 @@ export const App: React.FC = () => {
       isBotRunningRef.current = true;
       setGlobalError(null);
       soundFx.playStart();
+      sessionStartedAtRef.current = Date.now();
+      pendingLootStatusRef.current = null;
+      pendingBotLogsRef.current = [];
       setSessionSeconds(0);
       setLootStatus({ items: [], earned_copper: null, earned_complete: true });
       setBotLogs([]);
@@ -1209,9 +1233,10 @@ export const App: React.FC = () => {
     [clearStopGuardTimer, fetchScheduleStatus, todayDateStr]
   );
 
-  // 3) Bot status polling: call api.get_status() every 1 second
+  // 3) Bot status polling: 1s normally, 4.5s while running in Low-Spec PC mode
   useEffect(() => {
     let cancelled = false;
+    const pollIntervalMs = isBotRunning && Boolean(settings.lowSpecMode) && !isBotStopping ? 4500 : 1000;
 
     const interval = setInterval(async () => {
       try {
@@ -1255,6 +1280,20 @@ export const App: React.FC = () => {
           isBotRunningRef.current = false;
           setIsBotRunning(false);
           setIsBotPaused(false);
+
+          if (pendingLootStatusRef.current) {
+            setLootStatus(pendingLootStatusRef.current);
+            pendingLootStatusRef.current = null;
+          }
+          if (pendingBotLogsRef.current.length > 0) {
+            const buffered = pendingBotLogsRef.current;
+            pendingBotLogsRef.current = [];
+            setBotLogs((prev) => {
+              const next = [...prev, ...buffered];
+              return next.length > 500 ? next.slice(-500) : next;
+            });
+          }
+
           soundFx.playStop();
           fetchScheduleStatus();
 
@@ -1267,15 +1306,22 @@ export const App: React.FC = () => {
             }
           }
 
+          const elapsedFallback =
+            sessionSecondsRef.current > 0
+              ? sessionSecondsRef.current
+              : sessionStartedAtRef.current
+              ? Math.max(0, Math.round((Date.now() - sessionStartedAtRef.current) / 1000))
+              : 0;
+          sessionStartedAtRef.current = null;
+
           if (backendSummary) {
             setSessionSummary(backendSummary);
             setActiveTab('summary');
-          } else if (sessionSecondsRef.current > 0) {
-            const dur = sessionSecondsRef.current;
+          } else if (elapsedFallback > 0) {
             setSessionSummary({
-              started_at_ms: Date.now() - dur * 1000,
+              started_at_ms: Date.now() - elapsedFallback * 1000,
               stopped_at_ms: Date.now(),
-              duration_s: dur,
+              duration_s: elapsedFallback,
               kills: 0,
               kills_per_hour: 0,
               avg_kill_gap_s: null,
@@ -1284,17 +1330,30 @@ export const App: React.FC = () => {
             });
             setActiveTab('summary');
           }
+
+          if (todayDateStr) {
+            setSelectedDate(todayDateStr);
+            fetchDayDataRef.current(todayDateStr);
+          }
         }
       } catch (err) {
         console.warn('get_status poll warning:', err);
       }
-    }, 1000);
+    }, pollIntervalMs);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [activateRunningBotUI, clearStopGuardTimer, fetchScheduleStatus]);
+  }, [
+    activateRunningBotUI,
+    clearStopGuardTimer,
+    fetchScheduleStatus,
+    isBotRunning,
+    isBotStopping,
+    settings.lowSpecMode,
+    todayDateStr,
+  ]);
 
   // Route Selection & Deletion Handlers (allow playing without route on re-clicking selected route)
   const handleSelectRoute = async (id: string) => {
@@ -1751,13 +1810,16 @@ export const App: React.FC = () => {
   // Listen for live gathering loot status: 'wowbot:loot'
   useEffect(() => {
     const handleLootEvent = (e: any) => {
+      const detail: LootStatus | undefined = e?.detail;
+      if (!detail || !Array.isArray(detail.items)) return;
+
       if (lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current) {
+        pendingLootStatusRef.current = detail;
         return;
       }
-      const detail: LootStatus | undefined = e?.detail;
-      if (detail && Array.isArray(detail.items)) {
-        setLootStatus(detail);
-      }
+
+      pendingLootStatusRef.current = null;
+      setLootStatus(detail);
     };
 
     window.addEventListener('wowbot:loot', handleLootEvent);
@@ -1780,9 +1842,6 @@ export const App: React.FC = () => {
   // Listen for live bot terminal logs: 'wowbot:log'
   useEffect(() => {
     const handleLogEvent = (e: Event) => {
-      if (lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current) {
-        return;
-      }
       let detail: unknown = (e as CustomEvent).detail;
       if (typeof detail === 'string') {
         const trimmed = detail.trim();
@@ -1796,8 +1855,14 @@ export const App: React.FC = () => {
       }
       if (detail == null) return;
 
+      const suppressLiveRender =
+        lowSpecModeRef.current && isBotRunningRef.current && !isBotStoppingRef.current;
+
       if (typeof detail === 'object' && !Array.isArray(detail) && (detail as Record<string, unknown>).clear === true) {
-        setBotLogs([]);
+        pendingBotLogsRef.current = [];
+        if (!suppressLiveRender) {
+          setBotLogs([]);
+        }
         return;
       }
 
@@ -1813,12 +1878,20 @@ export const App: React.FC = () => {
         if (normalized) incoming.push(normalized);
       }
 
-      if (incoming.length > 0) {
-        setBotLogs((prev) => {
-          const next = [...prev, ...incoming];
-          return next.length > 500 ? next.slice(-500) : next;
-        });
+      if (incoming.length === 0) return;
+
+      if (suppressLiveRender) {
+        const merged = [...pendingBotLogsRef.current, ...incoming];
+        pendingBotLogsRef.current = merged.length > 500 ? merged.slice(-500) : merged;
+        return;
       }
+
+      const buffered = pendingBotLogsRef.current;
+      pendingBotLogsRef.current = [];
+      setBotLogs((prev) => {
+        const next = buffered.length > 0 ? [...prev, ...buffered, ...incoming] : [...prev, ...incoming];
+        return next.length > 500 ? next.slice(-500) : next;
+      });
     };
 
     window.addEventListener('wowbot:log', handleLogEvent);
@@ -2095,9 +2168,16 @@ export const App: React.FC = () => {
       if (!detail) return;
 
       // Reset live gathering loot counter on session summary
+      pendingLootStatusRef.current = null;
       setLootStatus({ items: [], earned_copper: null, earned_complete: true });
 
-      if (isBotRunningRef.current && !isBotStoppingRef.current) {
+      const isScheduledBreakWhileRunning =
+        isBotRunningRef.current &&
+        !isBotStoppingRef.current &&
+        detail.stop_reason !== 'user' &&
+        Boolean(scheduleSettings.enabled);
+
+      if (isScheduledBreakWhileRunning) {
         // Scheduled session completed while bot keeps running:
         // Do NOT open modal summary! Show brief toast notification.
         const durMin = Math.max(1, Math.round((detail.duration_s || 0) / 60));
@@ -2106,19 +2186,32 @@ export const App: React.FC = () => {
           ? `Сессия по расписанию: ${durMin} мин, собрано ${collected}`
           : `Scheduled session: ${durMin} min, gathered ${collected}`;
         setScheduleToast(toastMsg);
+        if (todayDateStr) {
+          fetchDayData(todayDateStr);
+        }
+        fetchCalendarMonth(calendarYear, calendarMonth);
       } else {
-        // Bot has stopped (or just finished stopping after Stop button): open summary
-        const wasStopping = isBotStoppingRef.current;
+        // Bot has stopped (or just finished stopping after Stop button / hotkey): open summary immediately
+        const wasStopping = isBotStoppingRef.current || isBotRunningRef.current;
         clearStopGuardTimer();
         statusEpochRef.current += 1;
         if (wasStopping) {
           stopCooldownUntilRef.current = Date.now() + 1500;
         }
+        sessionStartedAtRef.current = null;
         isBotStoppingRef.current = false;
         setIsBotStopping(false);
         isBotRunningRef.current = false;
         setIsBotRunning(false);
         setIsBotPaused(false);
+        if (pendingBotLogsRef.current.length > 0) {
+          const buffered = pendingBotLogsRef.current;
+          pendingBotLogsRef.current = [];
+          setBotLogs((prev) => {
+            const next = [...prev, ...buffered];
+            return next.length > 500 ? next.slice(-500) : next;
+          });
+        }
         if (wasStopping) {
           soundFx.playStop();
           fetchScheduleStatus();
@@ -2137,7 +2230,17 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('wowbot:session-summary', handleSessionSummaryEvent);
     };
-  }, [calendarYear, calendarMonth, todayDateStr, fetchDayData, fetchCalendarMonth, clearStopGuardTimer, fetchScheduleStatus, language]);
+  }, [
+    calendarYear,
+    calendarMonth,
+    todayDateStr,
+    fetchDayData,
+    fetchCalendarMonth,
+    clearStopGuardTimer,
+    fetchScheduleStatus,
+    scheduleSettings.enabled,
+    language,
+  ]);
 
   // Bot Start / Stop
   const handleToggleBot = async () => {
@@ -2296,10 +2399,10 @@ export const App: React.FC = () => {
     setActiveTab('summary');
   };
 
-  // Session timer ticker
+  // Session timer ticker (paused while Low-Spec PC mode is active to avoid 1s React re-renders)
   useEffect(() => {
     let interval: any = null;
-    if (isBotRunning) {
+    if (isBotRunning && !settings.lowSpecMode) {
       interval = setInterval(() => {
         setSessionSeconds((prev) => prev + 1);
       }, 1000);
@@ -2307,7 +2410,7 @@ export const App: React.FC = () => {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isBotRunning]);
+  }, [isBotRunning, settings.lowSpecMode]);
 
   // Global F5 key shortcut
   useEffect(() => {
@@ -2406,7 +2509,7 @@ export const App: React.FC = () => {
     <div
       className={`relative w-screen h-screen overflow-hidden flex flex-row ${
         theme === 'dark' ? 'dark bg-[#09090b] text-zinc-100' : 'light bg-zinc-100/90 text-zinc-900'
-      } font-sans select-none transition-colors duration-250`}
+      } ${isLowSpecActive ? 'low-spec-active' : ''} font-sans select-none transition-colors duration-250`}
     >
       {/* =========================================================================
           LEFT SIDEBAR: Sleek Stealth HUD (Responsive scalable width: 270px -> 410px)
@@ -2634,6 +2737,8 @@ export const App: React.FC = () => {
                   saveCurrentConfigToBackend(chains, newSettings, scheduleSettings);
                 }}
                 language={language}
+                isBotRunning={isBotRunning}
+                isBotStopping={isBotStopping}
                 onToast={(msg) => setScheduleToast(msg)}
               />
             </div>

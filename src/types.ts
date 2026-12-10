@@ -39,6 +39,7 @@ export interface AppSettings {
   gcdSeconds?: number;
   travelFormKey?: string;
   formBinds?: Array<{ key: string; kind: 'travel' | 'combat' }>;
+  avoidAllMobs?: boolean;
   lowSpecMode?: boolean;
 }
 

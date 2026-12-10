@@ -266,21 +266,26 @@ export const DaySummaryView: React.FC<DaySummaryViewProps> = ({
     window.addEventListener('wowbot:pause', handleRefreshEvent);
 
     // Refresh every 15 seconds to pick up pauses, extended fights, and recalculated plan
-    const pollInterval = setInterval(loadScheduleDay, 15000);
+    // (paused while running in Low-Spec PC mode to minimize background CPU usage)
+    const pollInterval = !(isBotRunning && lowSpecMode)
+      ? setInterval(loadScheduleDay, 15000)
+      : null;
 
     return () => {
       cancelled = true;
       window.removeEventListener('wowbot:schedule-status', handleRefreshEvent);
       window.removeEventListener('wowbot:pause', handleRefreshEvent);
-      clearInterval(pollInterval);
+      if (pollInterval) clearInterval(pollInterval);
     };
-  }, [isBotRunning]);
+  }, [isBotRunning, lowSpecMode]);
+
   useEffect(() => {
+    if (isBotRunning && lowSpecMode) return;
     const interval = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isBotRunning, lowSpecMode]);
 
   // Terrain Status (from wowbot:terrain-status, always subscribed)
   useEffect(() => {
