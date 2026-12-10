@@ -376,10 +376,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     soundFx.playClick();
     onSettingsChange({
       ...settings,
-      autoRouteMinutes: 30,
+      autoRouteMinutes: 60,
     });
     if (onToast) {
-      onToast(isRu ? 'Длина автомаршрута сброшена (30 мин)' : 'Auto route length reset (30 min)');
+      onToast(isRu ? 'Длина автомаршрута сброшена (60 мин)' : 'Auto route length reset (60 min)');
     }
   };
 
@@ -973,7 +973,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {isRu ? 'Длина автомаршрута, мин' : 'Auto route length, min'}
                 </span>
                 <div className="flex items-baseline gap-1 font-mono text-sm font-bold tabular-nums text-zinc-950 dark:text-white">
-                  <span>{settings.autoRouteMinutes ?? 30}</span>
+                  <span>{settings.autoRouteMinutes ?? 60}</span>
                   <span className="text-xs text-zinc-500 font-normal">{isRu ? 'мин' : 'min'}</span>
                 </div>
               </div>
@@ -985,7 +985,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   min={30}
                   max={120}
                   step={5}
-                  value={settings.autoRouteMinutes ?? 30}
+                  value={settings.autoRouteMinutes ?? 60}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     onSettingsChange({

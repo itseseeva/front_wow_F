@@ -491,7 +491,7 @@ export const App: React.FC = () => {
     let pause = 'PAUSE';
     let herbSearch = 'F9';
     let oreSearch = 'F10';
-    let autoRouteMinutes = 30;
+    let autoRouteMinutes = 60;
     let auctionHouseId: number | null = null;
     let auctionRuleset: 'pvp' | 'normal' | null = null;
     let auctionFaction: 'alliance' | 'horde' | null = null;
@@ -782,7 +782,7 @@ export const App: React.FC = () => {
           pauseKey: customSettings.pauseKey || 'PAUSE',
           herbSearchKey: customSettings.herbSearchKey !== undefined ? customSettings.herbSearchKey : 'F9',
           oreSearchKey: customSettings.oreSearchKey !== undefined ? customSettings.oreSearchKey : 'F10',
-          autoRouteMinutes: customSettings.autoRouteMinutes != null ? Number(customSettings.autoRouteMinutes) : 30,
+          autoRouteMinutes: customSettings.autoRouteMinutes != null ? Number(customSettings.autoRouteMinutes) : 60,
           auctionHouseId: customSettings.auctionHouseId !== undefined ? (customSettings.auctionHouseId != null ? Number(customSettings.auctionHouseId) : null) : null,
           auctionRuleset: customSettings.auctionRuleset === 'pvp' || customSettings.auctionRuleset === 'normal' ? customSettings.auctionRuleset : null,
           auctionFaction: customSettings.auctionFaction === 'alliance' || customSettings.auctionFaction === 'horde' ? customSettings.auctionFaction : null,
@@ -1002,7 +1002,7 @@ export const App: React.FC = () => {
                   pauseKey: parsed.settings.pauseKey ?? prev.pauseKey,
                   herbSearchKey: parsed.settings.herbSearchKey ?? prev.herbSearchKey,
                   oreSearchKey: parsed.settings.oreSearchKey ?? prev.oreSearchKey,
-                  autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 30),
+                  autoRouteMinutes: parsed.settings.autoRouteMinutes != null ? Number(parsed.settings.autoRouteMinutes) : (prev.autoRouteMinutes ?? 60),
                   auctionHouseId: parsed.settings.auctionHouseId !== undefined ? (parsed.settings.auctionHouseId != null ? Number(parsed.settings.auctionHouseId) : null) : (prev.auctionHouseId ?? null),
                   auctionRuleset:
                     parsed.settings.auctionRuleset !== undefined
