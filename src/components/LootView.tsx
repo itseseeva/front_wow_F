@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Coins, RefreshCw, ChevronDown, ChevronRight, Check, Filter, Leaf, Pickaxe, ShieldOff } from 'lucide-react';
+import { Coins, RefreshCw, ChevronDown, ChevronRight, Check, Filter, Leaf, Pickaxe, ShieldOff, EyeOff } from 'lucide-react';
 import { AppSettings, LootFilterSource, LootFilterStatus, LootMemory } from '../types';
 import { soundFx } from '../utils/audio';
 import { getPywebviewApi } from '../utils/pywebviewBridge';
@@ -458,9 +458,10 @@ export const LootView: React.FC<LootViewProps> = ({
       </div>
 
       {/* =========================================================================
-          0.5. ОБХОД МОБОВ (avoidAllMobs)
+          0.5. ПОВЕДЕНИЕ С МОБАМИ (Взаимоисключающие: avoidAllMobs / ignoreMobs)
           ========================================================================= */}
-      <div className="container-line p-4 sm:p-5 rounded-2xl bg-transparent">
+      <div className="container-line p-4 sm:p-5 rounded-2xl flex flex-col gap-3.5 bg-transparent">
+        {/* 1. Обход мобов (avoidAllMobs) */}
         <div className="flex items-center justify-between gap-4 w-full">
           <div className="flex items-start gap-2.5 min-w-0">
             <ShieldOff
@@ -490,9 +491,11 @@ export const LootView: React.FC<LootViewProps> = ({
             aria-label={isRu ? 'Обход мобов' : 'Avoid Mobs'}
             onClick={() => {
               soundFx.playClick();
+              const nextAvoid = !settings.avoidAllMobs;
               onSettingsChange({
                 ...settings,
-                avoidAllMobs: !settings.avoidAllMobs,
+                avoidAllMobs: nextAvoid,
+                ignoreMobs: nextAvoid ? false : Boolean(settings.ignoreMobs),
               });
             }}
             className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${
@@ -502,6 +505,57 @@ export const LootView: React.FC<LootViewProps> = ({
             <div
               className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
                 settings.avoidAllMobs ? 'translate-x-6' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="border-t border-black/[0.08] dark:border-white/[0.08]" />
+
+        {/* 2. Полное игнорирование врагов (ignoreMobs) */}
+        <div className="flex items-center justify-between gap-4 w-full">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <EyeOff
+              className={`w-4 h-4 mt-0.5 shrink-0 transition-colors ${
+                settings.ignoreMobs
+                  ? 'text-zinc-900 dark:text-white'
+                  : 'text-zinc-500 dark:text-zinc-400'
+              }`}
+              strokeWidth={1.5}
+            />
+            <div className="min-w-0">
+              <span className="text-sm sm:text-base font-semibold font-mono tracking-wide text-zinc-800 dark:text-zinc-100">
+                {isRu ? 'Полное игнорирование врагов' : 'Ignore Enemies Completely'}
+              </span>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono mt-0.5 leading-snug">
+                {isRu
+                  ? 'Игнорирует одиночных и парных мобов, но запоминает и обходит лагеря и элиту 55+ уровня (если нападут — отбивается)'
+                  : 'Ignores single and paired mobs, but remembers and avoids camps and level 55+ elites (fights back if attacked)'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.ignoreMobs)}
+            aria-label={isRu ? 'Полное игнорирование врагов' : 'Ignore Enemies Completely'}
+            onClick={() => {
+              soundFx.playClick();
+              const nextIgnore = !settings.ignoreMobs;
+              onSettingsChange({
+                ...settings,
+                ignoreMobs: nextIgnore,
+                avoidAllMobs: nextIgnore ? false : Boolean(settings.avoidAllMobs),
+              });
+            }}
+            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${
+              settings.ignoreMobs ? 'bg-zinc-950 dark:bg-white' : 'bg-black/15 dark:bg-white/15'
+            }`}
+          >
+            <div
+              className={`w-4 h-4 rounded-full bg-white dark:bg-zinc-950 shadow-sm transform transition-transform duration-200 ease-in-out ${
+                settings.ignoreMobs ? 'translate-x-6' : 'translate-x-0'
               }`}
             />
           </button>

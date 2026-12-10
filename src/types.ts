@@ -40,6 +40,7 @@ export interface AppSettings {
   travelFormKey?: string;
   formBinds?: Array<{ key: string; kind: 'travel' | 'combat' }>;
   avoidAllMobs?: boolean;
+  ignoreMobs?: boolean;
   lowSpecMode?: boolean;
 }
 

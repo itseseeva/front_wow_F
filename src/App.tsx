@@ -501,6 +501,7 @@ export const App: React.FC = () => {
     let gcdSeconds = 1.5;
     let formBinds: Array<{ key: string; kind: 'travel' | 'combat' }> = [];
     let avoidAllMobs = false;
+    let ignoreMobs = false;
     let lowSpecMode = false;
     if (saved) {
       try {
@@ -544,6 +545,8 @@ export const App: React.FC = () => {
         }
         formBinds = normalizeFormBinds(parsed.formBinds, parsed.travelFormKey);
         if (parsed.avoidAllMobs !== undefined) avoidAllMobs = Boolean(parsed.avoidAllMobs);
+        if (parsed.ignoreMobs !== undefined) ignoreMobs = Boolean(parsed.ignoreMobs);
+        if (avoidAllMobs && ignoreMobs) avoidAllMobs = false;
         if (parsed.lowSpecMode !== undefined) lowSpecMode = Boolean(parsed.lowSpecMode);
       } catch (e) {}
     }
@@ -569,6 +572,7 @@ export const App: React.FC = () => {
       gcdSeconds,
       formBinds,
       avoidAllMobs,
+      ignoreMobs,
       lowSpecMode,
     };
   });
@@ -791,7 +795,8 @@ export const App: React.FC = () => {
           gatherOre: customSettings.gatherOre !== false,
           gcdSeconds: normalizeGcdSeconds(customSettings.gcdSeconds),
           formBinds: normalizeFormBinds(customSettings.formBinds),
-          avoidAllMobs: Boolean(customSettings.avoidAllMobs),
+          avoidAllMobs: Boolean(customSettings.avoidAllMobs) && !Boolean(customSettings.ignoreMobs),
+          ignoreMobs: Boolean(customSettings.ignoreMobs),
           lowSpecMode: Boolean(customSettings.lowSpecMode),
         },
         chains: [
@@ -1031,10 +1036,21 @@ export const App: React.FC = () => {
                     parsed.settings.formBinds !== undefined || parsed.settings.travelFormKey !== undefined
                       ? normalizeFormBinds(parsed.settings.formBinds, parsed.settings.travelFormKey)
                       : prev.formBinds ?? [],
-                  avoidAllMobs:
-                    parsed.settings.avoidAllMobs !== undefined
-                      ? Boolean(parsed.settings.avoidAllMobs)
-                      : Boolean(prev.avoidAllMobs),
+                  avoidAllMobs: (() => {
+                    const nextIgnore =
+                      parsed.settings.ignoreMobs !== undefined
+                        ? Boolean(parsed.settings.ignoreMobs)
+                        : Boolean(prev.ignoreMobs);
+                    const nextAvoid =
+                      parsed.settings.avoidAllMobs !== undefined
+                        ? Boolean(parsed.settings.avoidAllMobs)
+                        : Boolean(prev.avoidAllMobs);
+                    return nextIgnore ? false : nextAvoid;
+                  })(),
+                  ignoreMobs:
+                    parsed.settings.ignoreMobs !== undefined
+                      ? Boolean(parsed.settings.ignoreMobs)
+                      : Boolean(prev.ignoreMobs),
                   lowSpecMode:
                     parsed.settings.lowSpecMode !== undefined
                       ? Boolean(parsed.settings.lowSpecMode)
