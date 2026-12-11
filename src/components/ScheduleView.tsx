@@ -88,12 +88,52 @@ function toClock(minutesFromMidnight: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+function formatDateTimeShort(ms: number): string {
+  const d = new Date(ms);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm} ${hh}:${mi}`;
+}
+
+function getDefaultMaintenanceClock(): string {
+  const target = new Date(Date.now() + 2 * 60 * 60_000);
+  const mins = target.getHours() * 60 + target.getMinutes();
+  const rounded = Math.ceil(mins / 5) * 5;
+  return toClock(rounded);
+}
+
+function clockToFutureIso(clockStr: string): string {
+  const totalMin = parseClockMinutes(clockStr);
+  const h = Math.floor(totalMin / 60) % 24;
+  const m = totalMin % 60;
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(h, m, 0, 0);
+  if (target.getTime() <= now.getTime() + 60_000) {
+    target.setDate(target.getDate() + 1);
+  }
+  return target.toISOString();
+}
+
+function isSameLocalDay(ms: number): boolean {
+  const now = new Date();
+  const target = new Date(ms);
+  return (
+    now.getFullYear() === target.getFullYear() &&
+    now.getMonth() === target.getMonth() &&
+    now.getDate() === target.getDate()
+  );
+}
+
 export const ScheduleView: React.FC<ScheduleViewProps> = ({
   scheduleSettings,
   onScheduleSettingsChange,
   scheduleStatus,
   scheduleError,
   language,
+  onToast,
 }) => {
   const isRu = language === 'ru';
   const todayKey = useMemo(() => getTodayWeekdayKey(), []);
@@ -122,6 +162,66 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
 
   const [mergingIdx, setMergingIdx] = useState<number | null>(null);
   const [justMergedOrigIndex, setJustMergedOrigIndex] = useState<number | null>(null);
+
+  // Maintenance («Техработы»): выключены по умолчанию
+  const [maintClock, setMaintClock] = useState<string>(() => getDefaultMaintenanceClock());
+  const [maintNowMs, setMaintNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMaintNowMs(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const activeMaintenanceMs = useMemo(() => {
+    if (!scheduleSettings.maintenanceUntil) return null;
+    const parsed = Date.parse(scheduleSettings.maintenanceUntil);
+    if (!Number.isFinite(parsed) || parsed <= maintNowMs) return null;
+    return parsed;
+  }, [scheduleSettings.maintenanceUntil, maintNowMs]);
+
+  const isMaintenanceActive = activeMaintenanceMs !== null;
+  const displayedMaintClock = activeMaintenanceMs !== null ? formatMsToTime(activeMaintenanceMs) : maintClock;
+
+  const handleToggleMaintenance = () => {
+    soundFx.playClick();
+    const now = Date.now();
+    setMaintNowMs(now);
+
+    if (isMaintenanceActive) {
+      onScheduleSettingsChange({
+        ...scheduleSettings,
+        maintenanceUntil: null,
+      });
+      if (onToast) {
+        onToast(isRu ? 'Техработы выключены' : 'Maintenance disabled');
+      }
+      return;
+    }
+
+    const untilIso = clockToFutureIso(maintClock);
+    const untilMs = Date.parse(untilIso);
+    onScheduleSettingsChange({
+      ...scheduleSettings,
+      maintenanceUntil: untilIso,
+    });
+    if (onToast) {
+      const formatted = formatDateTimeShort(untilMs);
+      onToast(isRu ? `Техработы до ${formatted}` : `Maintenance until ${formatted}`);
+    }
+  };
+
+  const handleMaintenanceClockChange = (nextClock: string) => {
+    setMaintClock(nextClock);
+    if (!isMaintenanceActive) return;
+    const untilIso = clockToFutureIso(nextClock);
+    setMaintNowMs(Date.now());
+    onScheduleSettingsChange({
+      ...scheduleSettings,
+      maintenanceUntil: untilIso,
+    });
+  };
 
   const currentDay = scheduleSettings.days[selectedDayKey] || scheduleSettings.days.mon;
   const isLongBreaksEnabled = currentDay.longBreaks !== false;
@@ -831,12 +931,12 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                 {/* 1. Окна часов */}
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-white" />
-                      <h3 className="text-xs sm:text-sm font-mono font-semibold text-white">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Clock className="w-4 h-4 text-white shrink-0" />
+                      <h3 className="text-xs sm:text-sm font-mono font-semibold text-white truncate">
                         {isRu ? 'Когда и сколько играть' : 'Playtime & Schedule'}
                       </h3>
-                      <span className="text-[11px] text-zinc-400 font-mono">
+                      <span className="text-[11px] text-zinc-400 font-mono shrink-0">
                         ({currentDay.windows.length} {isRu ? 'из 4' : 'of 4'})
                       </span>
                     </div>
@@ -844,7 +944,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                     {currentDay.windows.length < 4 && (
                       <SpecularButton
                         onClick={handleAddWindow}
-                        className="px-3 py-1 rounded-xl bg-black text-white hover:bg-zinc-900 border border-white/20 hover:border-white font-mono text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
+                        className="px-3 py-1 rounded-xl bg-black text-white hover:bg-zinc-900 border border-white/20 hover:border-white font-mono text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5 text-white" />
                         <span>{isRu ? 'Добавить ещё время' : 'Add more time'}</span>
@@ -882,7 +982,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                               : 'opacity-100 scale-100 translate-y-0'
                           }`}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
                             <span className="px-2 py-0.5 rounded bg-black text-white border border-white/20 font-bold text-[11px]">
                               #{idx + 1}
                             </span>
@@ -900,6 +1000,65 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
                                 ariaLabel={isRu ? `Окно #${idx + 1} конец` : `Window #${idx + 1} end`}
                               />
                             </div>
+
+                            {idx === 0 && (
+                              <>
+                                <span className="hidden sm:inline-block w-px h-5 bg-white/10 mx-1" aria-hidden="true" />
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={handleToggleMaintenance}
+                                    aria-pressed={isMaintenanceActive}
+                                    title={
+                                      activeMaintenanceMs !== null
+                                        ? isRu
+                                          ? `Техработы до ${formatDateTimeShort(activeMaintenanceMs)} — нажмите, чтобы выключить`
+                                          : `Maintenance until ${formatDateTimeShort(activeMaintenanceMs)} — click to turn off`
+                                        : isRu
+                                          ? 'Включить техработы (по умолчанию выключены)'
+                                          : 'Enable maintenance (off by default)'
+                                    }
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border font-mono text-[11px] font-semibold transition-all cursor-pointer select-none ${
+                                      isMaintenanceActive
+                                        ? 'bg-orange-500/15 text-orange-200 border-orange-400/50 hover:border-orange-300/80'
+                                        : 'bg-black/60 text-zinc-400 border-white/15 hover:border-white/35 hover:text-zinc-200'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
+                                        isMaintenanceActive
+                                          ? 'bg-orange-400 shadow-[0_0_6px_rgba(251,146,60,0.8)]'
+                                          : 'bg-zinc-600'
+                                      }`}
+                                    />
+                                    <span>{isRu ? 'Техработы' : 'Maintenance'}</span>
+                                  </button>
+                                  <span
+                                    className={`text-zinc-400 transition-opacity ${
+                                      isMaintenanceActive ? 'opacity-100' : 'opacity-40'
+                                    }`}
+                                  >
+                                    {isRu ? 'до' : 'until'}
+                                  </span>
+                                  <SpecularTimePicker
+                                    value={displayedMaintClock}
+                                    onChange={handleMaintenanceClockChange}
+                                    disabled={!isMaintenanceActive}
+                                    className={
+                                      isMaintenanceActive
+                                        ? 'border-orange-400/45 hover:border-orange-300/70'
+                                        : ''
+                                    }
+                                    ariaLabel={isRu ? 'Техработы до' : 'Maintenance until'}
+                                  />
+                                  {activeMaintenanceMs !== null && !isSameLocalDay(activeMaintenanceMs) && (
+                                    <span className="text-[10px] text-orange-300/80 font-mono tabular-nums">
+                                      {isRu ? 'завтра' : 'tmrw'}
+                                    </span>
+                                  )}
+                                </div>
+                              </>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-3">

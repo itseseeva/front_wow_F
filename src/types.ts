@@ -439,7 +439,7 @@ export interface DayResponse {
   sessions: DaySession[]; // по времени начала
 }
 
-export type SchedulePhase = 'idle' | 'farm' | 'short_break' | 'long_break' | 'wait_window' | 'day_done' | 'off_day';
+export type SchedulePhase = 'idle' | 'farm' | 'short_break' | 'long_break' | 'wait_window' | 'day_done' | 'off_day' | 'maintenance';
 
 export type WeekdayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type ScheduleStyleId = 'careful' | 'normal' | 'heavy' | 'custom';
@@ -468,6 +468,7 @@ export interface ScheduleSettings {
   enabled: boolean;
   offDayPercent: number;                  // 0–50, случайный выходной поверх выключенных дней
   days: Record<WeekdayKey, DaySchedule>;
+  maintenanceUntil?: string | null;       // ISO дата-время окончания техработ либо null
 }
 
 export interface ScheduleStyle {
@@ -481,7 +482,7 @@ export interface ScheduleStyle {
 }
 
 export interface SchedulePreviewSegment {
-  kind: 'farm' | 'short_break' | 'long_break' | 'wait_window';
+  kind: 'farm' | 'short_break' | 'long_break' | 'wait_window' | 'maintenance';
   start_ms: number;
   end_ms: number;
   minutes: number;
@@ -505,8 +506,9 @@ export interface SchedulePreview {
 
 export type ScheduleDaySegmentKind =
   | 'farm' | 'short_break' | 'long_break' | 'wait_window'
-  | 'stopped'   // человек нажал «Стоп» / панель была закрыта — до следующего «Старт» в тот же день
-  | 'paused';   // пауза клавишей
+  | 'stopped'       // человек нажал «Стоп» / панель была закрыта — до следующего «Старт» в тот же день
+  | 'paused'        // пауза клавишей
+  | 'maintenance';  // техработы (не играть до указанного времени)
 
 export interface ScheduleDaySegment {
   kind: ScheduleDaySegmentKind;

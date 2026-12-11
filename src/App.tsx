@@ -2731,12 +2731,20 @@ export const App: React.FC = () => {
             <ScheduleView
               scheduleSettings={scheduleSettings}
               onScheduleSettingsChange={(newSchedule) => {
+                const maintChanged =
+                  (newSchedule.maintenanceUntil ?? null) !==
+                  (scheduleSettings.maintenanceUntil ?? null);
                 setScheduleSettings(newSchedule);
-                saveCurrentConfigToBackend(chains, settings, newSchedule);
+                saveCurrentConfigToBackend(chains, settings, newSchedule).then(() => {
+                  if (maintChanged) {
+                    fetchScheduleStatus();
+                  }
+                });
               }}
               scheduleStatus={scheduleStatus}
               scheduleError={scheduleError}
               language={language}
+              onToast={(msg) => setScheduleToast(msg)}
             />
           )}
 

@@ -23,7 +23,7 @@ interface ScheduleTimelineStripProps {
   className?: string;
 }
 
-type VisibleKind = 'farm' | 'short_break' | 'long_break' | 'wait_window' | 'stopped' | 'paused';
+type VisibleKind = 'farm' | 'short_break' | 'long_break' | 'wait_window' | 'stopped' | 'paused' | 'maintenance';
 
 interface TimelineRange {
   startMs: number;
@@ -89,7 +89,8 @@ function isVisibleKind(kind: string): kind is VisibleKind {
     kind === 'long_break' ||
     kind === 'wait_window' ||
     kind === 'stopped' ||
-    kind === 'paused'
+    kind === 'paused' ||
+    kind === 'maintenance'
   );
 }
 
@@ -164,6 +165,8 @@ function getKindLabel(kind: VisibleKind, isRu: boolean): string {
       return isRu ? 'Стоп' : 'Stopped';
     case 'paused':
       return isRu ? 'Пауза' : 'Paused';
+    case 'maintenance':
+      return isRu ? 'Техработы' : 'Maintenance';
   }
 }
 
@@ -181,6 +184,8 @@ function getFullKindLabel(kind: VisibleKind, isRu: boolean): string {
       return isRu ? 'Остановлено' : 'Stopped';
     case 'paused':
       return isRu ? 'Пауза' : 'Paused';
+    case 'maintenance':
+      return isRu ? 'Техработы' : 'Maintenance';
   }
 }
 
@@ -443,7 +448,7 @@ function clampBubblePosition(
 
 function getGroupPriorityTier(group: BubbleGroup): number {
   if (group.isCurrent) return 0; // 1) current ("идёт")
-  if (group.kind === 'stopped' || group.kind === 'paused') return 1; // 2) stopped & paused
+  if (group.kind === 'stopped' || group.kind === 'paused' || group.kind === 'maintenance') return 1; // 2) stopped, paused & maintenance
   return 2; // 3) rest by duration descending
 }
 
@@ -549,6 +554,10 @@ function getSegmentBarClasses(
         return `bg-[repeating-linear-gradient(-45deg,rgba(245,158,11,0.95)_0px,rgba(245,158,11,0.95)_3px,rgba(180,83,9,0.35)_3px,rgba(180,83,9,0.35)_6px)] ${
           isSelected ? 'opacity-85 ring-1 ring-amber-300/70' : 'opacity-45 ring-1 ring-black/80'
         }`;
+      case 'maintenance':
+        return `bg-[repeating-linear-gradient(-45deg,rgba(251,146,60,0.92)_0px,rgba(251,146,60,0.92)_3px,rgba(194,65,12,0.35)_3px,rgba(194,65,12,0.35)_6px)] ${
+          isSelected ? 'opacity-90 ring-1 ring-orange-300/75' : 'opacity-55 ring-1 ring-black/80'
+        }`;
     }
   }
 
@@ -577,6 +586,10 @@ function getSegmentBarClasses(
       return isSelected
         ? 'bg-amber-400 ring-1 ring-amber-200/80 shadow-[0_0_10px_rgba(245,158,11,0.45)]'
         : 'bg-amber-500 ring-1 ring-black/80';
+    case 'maintenance':
+      return isSelected
+        ? 'bg-orange-400 ring-1 ring-orange-200/80 shadow-[0_0_10px_rgba(251,146,60,0.45)]'
+        : 'bg-orange-400/85 ring-1 ring-black/80';
   }
 }
 
@@ -643,7 +656,7 @@ function getBubbleTheme(
           isElevated ? 'border-rose-500/80' : 'border-rose-700/70'
         }`,
       };
-    case 'paused':
+      case 'paused':
       return {
         card: `bg-amber-950/95 border ${
           isElevated ? 'border-amber-400/80' : 'border-amber-500/60'
@@ -653,6 +666,18 @@ function getBubbleTheme(
         time: 'text-amber-300/90',
         pointerDown: `bg-amber-950 border-r border-b ${
           isElevated ? 'border-amber-400/80' : 'border-amber-500/60'
+        }`,
+      };
+    case 'maintenance':
+      return {
+        card: `bg-orange-950/95 border ${
+          isElevated ? 'border-orange-400/80' : 'border-orange-500/55'
+        } text-orange-200 shadow-[0_6px_18px_rgba(0,0,0,0.75)] ${planOpacity}`,
+        title: 'text-orange-200',
+        subtext: 'text-orange-300/85',
+        time: 'text-orange-300/90',
+        pointerDown: `bg-orange-950 border-r border-b ${
+          isElevated ? 'border-orange-400/80' : 'border-orange-500/55'
         }`,
       };
   }
@@ -817,6 +842,7 @@ export const ScheduleTimelineStrip: React.FC<ScheduleTimelineStripProps> = ({
   const hasLongBreak = useMemo(() => segments.some((s) => s.kind === 'long_break'), [segments]);
   const hasPaused = useMemo(() => segments.some((s) => s.kind === 'paused'), [segments]);
   const hasStopped = useMemo(() => segments.some((s) => s.kind === 'stopped'), [segments]);
+  const hasMaintenance = useMemo(() => segments.some((s) => s.kind === 'maintenance'), [segments]);
   const hasPlanned = useMemo(
     () => segments.some((s) => !s.actual || s.isCurrent),
     [segments]
@@ -955,6 +981,12 @@ export const ScheduleTimelineStrip: React.FC<ScheduleTimelineStripProps> = ({
                 <span className="inline-flex items-center gap-1.5 text-rose-400/90">
                   <span className="w-3.5 h-[4px] rounded-full bg-rose-800" />
                   <span>{isRu ? 'Стоп' : 'Stopped'}</span>
+                </span>
+              )}
+              {hasMaintenance && (
+                <span className="inline-flex items-center gap-1.5 text-orange-300/90">
+                  <span className="w-3.5 h-[4px] rounded-full bg-orange-400/90" />
+                  <span>{isRu ? 'Техработы' : 'Maintenance'}</span>
                 </span>
               )}
               {hasPlanned && (

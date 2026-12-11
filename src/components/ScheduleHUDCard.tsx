@@ -17,6 +17,7 @@ const PHASE_NAMES_RU: Record<SchedulePhase, string> = {
   day_done: 'На сегодня всё',
   off_day: 'Выходной',
   idle: 'Остановлен',
+  maintenance: 'Техработы',
 };
 
 const PHASE_NAMES_EN: Record<SchedulePhase, string> = {
@@ -27,6 +28,7 @@ const PHASE_NAMES_EN: Record<SchedulePhase, string> = {
   day_done: 'Done for today',
   off_day: 'Day off',
   idle: 'Stopped',
+  maintenance: 'Maintenance',
 };
 
 function formatHoursMinutes(seconds: number, isRu: boolean): string {
@@ -131,12 +133,20 @@ export const ScheduleHUDCard: React.FC<ScheduleHUDCardProps> = ({
             className={`w-1.5 h-1.5 rounded-full ${
               phase === 'farm'
                 ? 'bg-zinc-950 dark:bg-white animate-pulse shadow-[0_0_6px_rgba(255,255,255,0.8)]'
+                : phase === 'maintenance'
+                ? 'bg-amber-500 dark:bg-orange-400 shadow-[0_0_6px_rgba(251,146,60,0.65)]'
                 : phase === 'short_break' || phase === 'long_break'
                 ? 'bg-zinc-500'
                 : 'bg-zinc-400 dark:bg-zinc-600'
             }`}
           />
-          <span className="font-semibold text-zinc-950 dark:text-white tracking-wide">
+          <span
+            className={`font-semibold tracking-wide ${
+              phase === 'maintenance'
+                ? 'text-amber-600 dark:text-orange-300'
+                : 'text-zinc-950 dark:text-white'
+            }`}
+          >
             {phaseName}
           </span>
           {scheduleStatus.in_world === false && (

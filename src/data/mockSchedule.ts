@@ -85,6 +85,7 @@ export const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings = {
   enabled: true,
   offDayPercent: 0,
   days: createDefaultDaysRecord(),
+  maintenanceUntil: null,
 };
 
 /**
@@ -97,6 +98,10 @@ export function normalizeScheduleSettings(raw: any): ScheduleSettings {
 
   const enabled = raw.enabled ?? true;
   const offDayPercent = typeof raw.offDayPercent === 'number' ? Math.max(0, Math.min(50, raw.offDayPercent)) : 0;
+  const maintenanceUntil =
+    typeof raw.maintenanceUntil === 'string' && raw.maintenanceUntil.trim().length > 0
+      ? raw.maintenanceUntil.trim()
+      : null;
 
   // Check if legacy flat schedule (no days object)
   if (!raw.days || typeof raw.days !== 'object') {
@@ -128,6 +133,7 @@ export function normalizeScheduleSettings(raw: any): ScheduleSettings {
       enabled,
       offDayPercent,
       days,
+      maintenanceUntil,
     };
   }
 
@@ -167,6 +173,7 @@ export function normalizeScheduleSettings(raw: any): ScheduleSettings {
     enabled,
     offDayPercent,
     days,
+    maintenanceUntil,
   };
 }
 
@@ -543,7 +550,75 @@ export async function mockPreviewScheduleDay(
     }
   }
 
-  const farmSegments = segments.filter((s) => s.kind === 'farm');
+  // Overlay active maintenance block onto today's preview when applicable
+  let finalSegments: SchedulePreviewSegment[] = segments;
+  if (scheduleSettings.maintenanceUntil) {
+    const maintEndMs = Date.parse(scheduleSettings.maintenanceUntil);
+    const nowMs = Date.now();
+    const todayDate = new Date(nowMs);
+    const todayIso = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
+    if (Number.isFinite(maintEndMs) && maintEndMs > nowMs && dateStr === todayIso && segments.length > 0) {
+      const firstStart = segments[0].start_ms;
+      const lastEnd = segments[segments.length - 1].end_ms;
+      const mStart = Math.max(firstStart, nowMs);
+      const mEnd = Math.min(lastEnd, maintEndMs);
+      if (mEnd > mStart) {
+        const clipped: SchedulePreviewSegment[] = [];
+        let inserted = false;
+        for (const seg of segments) {
+          if (seg.end_ms <= mStart) {
+            clipped.push(seg);
+          } else if (seg.start_ms >= mEnd) {
+            if (!inserted) {
+              clipped.push({
+                kind: 'maintenance',
+                start_ms: mStart,
+                end_ms: mEnd,
+                minutes: Math.max(1, Math.round((mEnd - mStart) / 60000)),
+              });
+              inserted = true;
+            }
+            clipped.push(seg);
+          } else {
+            if (seg.start_ms < mStart) {
+              clipped.push({
+                ...seg,
+                end_ms: mStart,
+                minutes: Math.max(1, Math.round((mStart - seg.start_ms) / 60000)),
+              });
+            }
+            if (!inserted) {
+              clipped.push({
+                kind: 'maintenance',
+                start_ms: mStart,
+                end_ms: mEnd,
+                minutes: Math.max(1, Math.round((mEnd - mStart) / 60000)),
+              });
+              inserted = true;
+            }
+            if (seg.end_ms > mEnd) {
+              clipped.push({
+                ...seg,
+                start_ms: mEnd,
+                minutes: Math.max(1, Math.round((seg.end_ms - mEnd) / 60000)),
+              });
+            }
+          }
+        }
+        if (!inserted) {
+          clipped.push({
+            kind: 'maintenance',
+            start_ms: mStart,
+            end_ms: mEnd,
+            minutes: Math.max(1, Math.round((mEnd - mStart) / 60000)),
+          });
+        }
+        finalSegments = clipped;
+      }
+    }
+  }
+
+  const farmSegments = finalSegments.filter((s) => s.kind === 'farm');
   const farmMinutes = farmSegments.reduce((acc, s) => acc + s.minutes, 0);
 
   return {
@@ -552,11 +627,11 @@ export async function mockPreviewScheduleDay(
     off: false,
     daily_hours: spreadRange,
     windows: windowsMs,
-    segments,
+    segments: finalSegments,
     sessions: farmSegments.length,
     farm_s: farmMinutes * 60,
-    start_ms: segments[0]?.start_ms || null,
-    end_ms: segments[segments.length - 1]?.end_ms || null,
+    start_ms: finalSegments[0]?.start_ms || null,
+    end_ms: finalSegments[finalSegments.length - 1]?.end_ms || null,
     timezone: tz,
     ...(notes.length > 0 ? { notes } : {}),
   };
@@ -593,6 +668,38 @@ export function getMockScheduleStatus(isBotRunning: boolean, settings: ScheduleS
 
   const start_ms = windowsMs[0]?.start_ms || baseMs + 10 * 60 * 60 * 1000;
   const end_ms = windowsMs[windowsMs.length - 1]?.end_ms || baseMs + 26 * 60 * 60 * 1000;
+
+  // Check active maintenance window first
+  if (settings.maintenanceUntil) {
+    const maintMs = Date.parse(settings.maintenanceUntil);
+    if (Number.isFinite(maintMs) && maintMs > now) {
+      const md = new Date(maintMs);
+      const dd = String(md.getDate()).padStart(2, '0');
+      const mm = String(md.getMonth() + 1).padStart(2, '0');
+      const hh = String(md.getHours()).padStart(2, '0');
+      const mi = String(md.getMinutes()).padStart(2, '0');
+      return {
+        ok: true,
+        enabled: settings.enabled,
+        active: isBotRunning,
+        phase: 'maintenance',
+        phase_until_ms: maintMs,
+        in_world: false,
+        note: `Техработы до ${dd}.${mm} ${hh}:${mi}`,
+        timezone: tz,
+        today: {
+          date: todayStr,
+          off: !daySchedule.enabled,
+          budget_s: Math.round((daySchedule.dailyHours || 6) * 3600),
+          played_s: 0,
+          sessions: 0,
+          start_ms,
+          end_ms,
+          windows: windowsMs,
+        },
+      };
+    }
+  }
 
   if (!settings.enabled || !daySchedule.enabled) {
     return {
